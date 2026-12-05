@@ -1,5 +1,12 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.14.1] — 2026-12-05 — „Konto klienta” pokazuje drugi link do zdjęć
+
+### Added
+- Zakładka „Konto klienta”: przy zamówieniu starego sklepu i przy wydanej wersji cyfrowej jest „Drugi link (kopia poza
+  NAS-em)” — dodatkowy link z FotoDostępu 0.3.5 (np. folder na MEGA). Widać go wtedy, kiedy widzi go klient (działający
+  dostęp); przy zakupie bez konta z dopiskiem, że klient dostał go mailem. Wcześniej panel pokazywał tylko link NAS-a.
+
 ## [2.14.0] — 2026-12-04 — aplikacja na telefon: pakowanie ze zdjęciami i wiadomości
 
 ### Added

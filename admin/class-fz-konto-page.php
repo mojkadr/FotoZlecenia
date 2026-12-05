@@ -129,9 +129,10 @@ class FotoZlecenia_Konto_Page {
         }
         $lista = FotoZlecenia_Galerie::zamowienia( array( 'status' => 'all', 'ids' => $ids, 'limit' => 500 ) );
         $wyd   = \FotoPanel\Orders\deliveries( 'fotowybor', $ids );
+        $dod   = function_exists( 'FotoDostep\Wydanie\extra_links' ) ? \FotoDostep\Wydanie\extra_links( 'fotowybor', $ids ) : array(); // 2.14.1: drugi link (np. MEGA).
         $out   = array();
         foreach ( is_wp_error( $lista ) ? array() : $lista as $o ) {
-            $out[] = FotoZlecenia_Konto::nowy_sklep( $o, \FotoPanel\Orders\delivery_view( $wyd[ (int) $o['id'] ] ?? null, time() ), in_array( (int) $o['id'], $na_koncie, true ), $uid > 0 );
+            $out[] = FotoZlecenia_Konto::nowy_sklep( $o, \FotoPanel\Orders\delivery_view( $wyd[ (int) $o['id'] ] ?? null, time() ), in_array( (int) $o['id'], $na_koncie, true ), $uid > 0, (string) ( $dod[ (int) $o['id'] ] ?? '' ) );
         }
         return $out;
     }
@@ -239,11 +240,20 @@ class FotoZlecenia_Konto_Page {
         return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">otwórz</a> ' . '<span data-fz-konto-link="' . esc_attr( $stan ) . '">' . ( $znak[ $stan ] ?? $znak['nieznany'] ) . '</span>';
     }
 
+    /** Drugi link do zdjęć (kopia poza NAS-em) — to, co klient widzi jako „Nie działa? Drugi link” i co dostał mailem. */
+    private static function dodatkowy( $url, $widoczne ) {
+        if ( '' === (string) $url ) {
+            return;
+        }
+        echo '<p style="margin:4px 0" data-fz-konto-dodatkowy>Drugi link (kopia poza NAS-em): <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">otwórz</a> · ' . esc_html( $widoczne ? 'klient widzi go w „Moich zdjęciach” jako „Nie działa? Drugi link” i dostał mailem' : 'klient dostał go mailem' ) . '</p>';
+    }
+
     private static function stary( array $w, $stan ) {
         if ( null !== $w['galeria'] ) {
             echo '<p style="margin:4px 0">Galeria: ' . self::link( $w['galeria']['url'], $stan ) . ( '' === $w['galeria']['kod'] ? '' : ' · kod: <code data-fz-konto-kod>' . esc_html( $w['galeria']['kod'] ) . '</code>' ) . '</p>';
             echo '<p style="margin:2px 0" data-fz-konto-zdjecia="' . count( $w['galeria']['zdjecia'] ) . '">Zdjęcia (' . count( $w['galeria']['zdjecia'] ) . '): ' . esc_html( implode( ', ', $w['galeria']['zdjecia'] ) ) . '</p>';
         }
+        self::dodatkowy( $w['dodatkowy'] ?? '', $w['widoczne'] );
         foreach ( $w['pojedyncze'] as $p ) {
             echo '<p style="margin:2px 0">' . esc_html( $p['nazwa'] ) . ': <a href="' . esc_url( $p['url'] ) . '" target="_blank" rel="noopener noreferrer">link</a></p>';
         }
@@ -257,6 +267,7 @@ class FotoZlecenia_Konto_Page {
         if ( null !== $w['cyfrowa'] ) {
             echo '<p style="margin:4px 0">Wersja cyfrowa: ' . esc_html( $w['cyfrowa']['stan'] ) . ( '' === $w['cyfrowa']['url'] ? '' : ' · ' . self::link( $w['cyfrowa']['url'], $stan ) ) . '</p>';
         }
+        self::dodatkowy( $w['cyfrowa']['dodatkowy'] ?? '', $w['widoczne'] );
         foreach ( $w['linie'] as $l ) {
             echo '<p style="margin:2px 0" data-fz-konto-zdjecia="' . count( $l['zdjecia'] ) . '">' . esc_html( $l['nazwa'] ) . ' (' . count( $l['zdjecia'] ) . '): ' . esc_html( implode( ', ', $l['zdjecia'] ) ) . '</p>';
         }

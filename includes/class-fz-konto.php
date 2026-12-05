@@ -107,6 +107,8 @@ class FotoZlecenia_Konto {
             'aktywny'    => $ma_cos && $do > $now,
             'do'         => $do > 0 ? gmdate( 'd.m.Y', $do ) : '',
             'galeria'    => array() === $z['galeria'] ? null : array( 'url' => $galeria, 'kod' => (string) ( $row['gallery_code'] ?? '' ), 'zdjecia' => $z['galeria'] ),
+            // 2.14.1: kopia poza NAS-em (FotoDostęp 0.3.5, np. folder na MEGA) — pokazujemy, gdy widzi ją klient.
+            'dodatkowy'  => $widac && $ma_cos && $do > $now ? (string) ( $row['extra_url'] ?? '' ) : '',
             'pojedyncze' => $z['pojedyncze'],
             'bez_pliku'  => $z['bez_pliku'],
             'odbitki'    => $z['odbitki'],
@@ -140,7 +142,7 @@ class FotoZlecenia_Konto {
      * @param bool $na_koncie       zamówienie jest w „Moich zdjęciach” konta
      * @param bool $konto_z_emailem na stronie jest konto z adresem tego zamówienia
      */
-    public static function nowy_sklep( array $zam, array $wydanie, $na_koncie, $konto_z_emailem ) {
+    public static function nowy_sklep( array $zam, array $wydanie, $na_koncie, $konto_z_emailem, $dodatkowy = '' ) {
         $linie   = array();
         $cyfrowa = false;
         foreach ( (array) ( $zam['linie'] ?? array() ) as $l ) {
@@ -166,7 +168,8 @@ class FotoZlecenia_Konto {
             'widoczne' => (bool) $na_koncie,
             'aktywny'  => 'active' === $klucz,
             'do'       => (string) ( $wydanie['expires'] ?? '' ),
-            'cyfrowa'  => $cyfrowa ? array( 'stan' => (string) ( $wydanie['label'] ?? '' ), 'url' => (string) ( $wydanie['link'] ?? '' ) ) : null,
+            // `dodatkowy` (2.14.1): drugi link wydania z FotoDostępu — tylko przy działającym linku NAS-a, jak u klienta.
+            'cyfrowa'  => $cyfrowa ? array( 'stan' => (string) ( $wydanie['label'] ?? '' ), 'url' => (string) ( $wydanie['link'] ?? '' ), 'dodatkowy' => 'active' === $klucz ? (string) $dodatkowy : '' ) : null,
             'linie'    => $linie,
             'uwagi'    => $uwagi,
         );

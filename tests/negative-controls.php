@@ -154,6 +154,9 @@ $cases = array(
 	array( 'includes/class-fz-aplikacja-zlecenia.php', "'niewyslana' => false === \$w['ok'] );", "'niewyslana' => false );", 'Aplikacja 2.14.0: wiadomość, której poczta nie przyjęła, wygląda jak wysłana' ),
 	array( 'includes/class-fz-aplikacja-zlecenia.php', "( true === \$polaczone && in_array( \$wariant, self::WARIANTY, true ) );", "in_array( \$wariant, self::WARIANTY, true );", 'Aplikacja 2.14.0: miniatury zdjęć dla telefonu, który nie jest połączony' ),
 	array( 'includes/class-fz-aplikacja-zlecenia.php', "( true === \$polaczone && in_array( \$wariant, self::WARIANTY, true ) );", '( true === $polaczone );', 'Aplikacja 2.14.0: połączony telefon dostaje każdy wariant pliku, nie tylko miniaturę i podgląd' ),
+	array( 'includes/class-fz-konto.php', "'dodatkowy'  => \$widac && \$ma_cos && \$do > \$now ? (string) ( \$row['extra_url'] ?? '' ) : '',", "'dodatkowy'  => (string) ( \$row['extra_url'] ?? '' ),", 'Konto 2.14.1: drugi link pokazany przy zamówieniu po terminie albo anulowanym (klient go nie widzi)' ),
+	array( 'includes/class-fz-konto.php', "'dodatkowy' => 'active' === \$klucz ? (string) \$dodatkowy : '' )", "'dodatkowy' => (string) \$dodatkowy )", 'Konto 2.14.1: drugi link przy cofniętym wydaniu wersji cyfrowej' ),
+	array( 'includes/class-fz-konto.php', "            'dodatkowy'  => \$widac && \$ma_cos && \$do > \$now ? (string) ( \$row['extra_url'] ?? '' ) : '',\n", "            'dodatkowy'  => '',\n", 'Konto 2.14.1: panel nie pokazuje drugiego linku, który klient ma na koncie' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {
