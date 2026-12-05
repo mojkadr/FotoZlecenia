@@ -108,6 +108,29 @@ class FotoZlecenia_Realizacja {
         return false !== $wpdb->replace( self::tabela(), array( 'galeria_id' => (int) $id, 'status' => (string) $status, 'autor' => (int) $autor, 'zmieniono' => current_time( 'mysql', true ) ) );
     }
 
+    /**
+     * Zmiana statusu z wiadomością do klienta (2.14.0: wspólna dla panelu i aplikacji na telefon). Ten sam status
+     * drugi raz albo `$powiadom = false` = bez maila; wiadomość idzie drogą „Wiadomość do klienta” (mail + historia).
+     *
+     * @return array{typ: string, tekst: string}
+     */
+    public static function zmien( $id, $numer, $status, $powiadom, $domyslny, $autor ) {
+        $byl = self::statusy( array( $id ) )[ $id ] ?? $domyslny;
+        if ( ! self::ustaw( $id, $status, $autor, $domyslny ) ) {
+            return array( 'typ' => 'error', 'tekst' => 'Nie udało się zapisać statusu.' );
+        }
+        $tekst = sprintf( 'Zamówienie #%s: %s.', $numer, self::STATUSY[ $status ] );
+        $tresc = $byl === $status || ! $powiadom ? '' : self::tresc( $status, $numer );
+        if ( '' === $tresc ) {
+            return array( 'typ' => 'success', 'tekst' => $tekst );
+        }
+        $wynik = FotoZlecenia_Wiadomosci::wyslij( 'galeria', $id, $tresc, $autor );
+        if ( is_wp_error( $wynik ) ) {
+            return array( 'typ' => 'error', 'tekst' => $tekst . ' Klient nie dostał wiadomości: ' . $wynik->get_error_message() );
+        }
+        return array( 'typ' => $wynik['ok'] ? 'success' : 'error', 'tekst' => $tekst . ' Wiadomość do klienta: ' . $wynik['komunikat'] );
+    }
+
     /** Usunięte zamówienia z galerii zabierają swój status. @param int[] $ids */
     public static function zapomnij( array $ids ) {
         global $wpdb;

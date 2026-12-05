@@ -141,6 +141,19 @@ $cases = array(
 	array( 'includes/class-fz-realizacja.php', 'return $status === $domyslny ? null : $status;', 'return self::DOMYSLNY === $status ? null : $status;', 'Realizacja 2.13.1: „Opłacone” przy wydanym JPG nie da się ustawić (wraca wyliczone)' ),
 	array( 'includes/class-fz-archiwum.php', "return '' !== \$lokalny && (string) ( \$w['status'] ?? '' ) !== \$lokalny;", "return '' !== \$lokalny;", 'Archiwum: dubel „Zrealizowane” / „↺ jak w starym sklepie (Zrealizowane)” przy tym samym statusie' ),
 	array( 'includes/class-fz-archiwum.php', "return null === \$status || (string) ( \$w['status'] ?? '' ) === \$status ? null : \$status;", "return \$status;", 'Archiwum: zapis statusu takiego jak w sklepie jako własna zmiana (dubel wraca po „Zapisz”)' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "if ( in_array( (string) ( \$l['rodzaj'] ?? '' ), self::BEZ_PAKOWANIA, true ) ) {", 'if ( false ) {', 'Aplikacja 2.14.0: wersja cyfrowa i nagłówek pakietu na liście do pakowania' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "const BEZ_PAKOWANIA = array( 'cyfrowa', 'pakiet' );", "const BEZ_PAKOWANIA = array( 'pakiet' );", 'Aplikacja 2.14.0: wersja cyfrowa w pakowaniu (wysyła się sama)' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "        if ( array() === \$linie ) {\n            return null;\n        }\n", '', 'Aplikacja 2.14.0: zamówienie z samą wersją cyfrową jako pusta karta pakowania' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "'plik' => basename( (string) \$f['plik'] )", "'plik' => (string) \$f['plik']", 'Aplikacja 2.14.0: ścieżka folderu oddziału zamiast nazwy pliku przy zdjęciu' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "'pisz'   => '' !== (string) ( \$z['email'] ?? '' ),", "'pisz'   => true,", 'Aplikacja 2.14.0: przycisk pisania do klienta bez adresu e-mail' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "\$jest && null !== \$podglad ? (string) \$podglad( (int) \$f['id'] ) : ''", "null !== \$podglad ? (string) \$podglad( (int) \$f['id'] ) : ''", 'Aplikacja 2.14.0: powiększenie zdjęcia, którego nie ma już w galerii' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "return 'zrealizowane' !== \$status;", 'return true;', 'Aplikacja 2.14.0: zrealizowane zamówienia zostają w pakowaniu' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "return mb_strlen( \$linia ) > self::SKROT ? mb_substr( \$linia, 0, self::SKROT ) . '…' : \$linia;", 'return $linia;', 'Aplikacja 2.14.0: cała długa wiadomość na liście wątków' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "\$po_id[ (int) \$z['id'] ] = \$z;", '$po_id[] = $z;', 'Aplikacja 2.14.0: wątek podpisany dziećmi i sesją z innego zamówienia' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "foreach ( array_reverse( \$historia ) as \$w ) {", 'foreach ( $historia as $w ) {', 'Aplikacja 2.14.0: rozmowa w wątku od końca (najnowsza u góry, pole odpowiedzi pod najstarszą)' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "'niewyslana' => false === \$w['ok'] );", "'niewyslana' => false );", 'Aplikacja 2.14.0: wiadomość, której poczta nie przyjęła, wygląda jak wysłana' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "( true === \$polaczone && in_array( \$wariant, self::WARIANTY, true ) );", "in_array( \$wariant, self::WARIANTY, true );", 'Aplikacja 2.14.0: miniatury zdjęć dla telefonu, który nie jest połączony' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "( true === \$polaczone && in_array( \$wariant, self::WARIANTY, true ) );", '( true === $polaczone );', 'Aplikacja 2.14.0: połączony telefon dostaje każdy wariant pliku, nie tylko miniaturę i podgląd' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {

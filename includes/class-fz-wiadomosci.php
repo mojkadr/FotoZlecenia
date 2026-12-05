@@ -167,6 +167,29 @@ class FotoZlecenia_Wiadomosci {
         $wpdb->update( self::tabela(), array( 'nowa' => 0 ), array( 'galeria_id' => (int) $galeria_id, 'od_klienta' => 1, 'nowa' => 1 ) );
     }
 
+    /**
+     * Wątki zamówień z galerii dla aplikacji na telefon (2.14.0): najpierw te z nieprzeczytaną odpowiedzią klienta,
+     * potem najświeższe; przy każdym ostatnia wiadomość. Dwa zapytania na całą listę.
+     *
+     * @return list<array{galeria_id: int, numer: string, nowe: int, ostatnia: string, tresc: string, od_klienta: bool}>
+     */
+    public static function watki( $limit = 50 ) {
+        global $wpdb;
+        $tabela = self::tabela();
+        $watki  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT galeria_id, MAX(numer) AS numer, SUM(od_klienta = 1 AND nowa = 1) AS nowe, MAX(id) AS ostatni FROM {$tabela} GROUP BY galeria_id ORDER BY (SUM(od_klienta = 1 AND nowa = 1) > 0) DESC, ostatni DESC LIMIT %d", max( 1, (int) $limit ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nazwa tabeli z prefiksu.
+        if ( array() === $watki ) {
+            return array();
+        }
+        $ostatnie = array();
+        foreach ( (array) $wpdb->get_results( "SELECT id, tresc, od_klienta, wyslano FROM {$tabela} WHERE id IN (" . implode( ',', array_map( 'intval', array_column( $watki, 'ostatni' ) ) ) . ')', ARRAY_A ) as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- liczby całkowite.
+            $ostatnie[ (int) $r['id'] ] = $r;
+        }
+        return array_map( function ( $w ) use ( $ostatnie ) {
+            $o = $ostatnie[ (int) $w['ostatni'] ] ?? array();
+            return array( 'galeria_id' => (int) $w['galeria_id'], 'numer' => (string) $w['numer'], 'nowe' => (int) $w['nowe'], 'ostatnia' => (string) ( $o['wyslano'] ?? '' ), 'tresc' => (string) ( $o['tresc'] ?? '' ), 'od_klienta' => '1' === (string) ( $o['od_klienta'] ?? '0' ) );
+        }, $watki );
+    }
+
     /** Usunięte zamówienia z galerii zabierają swoją historię (adresy klientów nie zostają w bazie). @param int[] $ids */
     public static function zapomnij( array $ids ) {
         global $wpdb;

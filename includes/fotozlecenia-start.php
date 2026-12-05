@@ -129,6 +129,8 @@ class FotoZlecenia_Plugin {
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja-urzadzenia.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja-api.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja-zlecenia.php';     // 2.14.0: pakowanie i wiadomości w aplikacji
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja-zlecenia-api.php';
 
         // Moduł FotoPanelu (2.2.0): menu, licencja i aktualizacje rdzenia.
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-fotopanel.php';
@@ -157,6 +159,7 @@ class FotoZlecenia_Plugin {
     private function init_hooks() {
         FotoZlecenia_FotoPanel::boot();
         FotoZlecenia_Aplikacja_Api::boot(); // 2.8.0: aplikacja na telefon — API i strona działają też poza kokpitem.
+        FotoZlecenia_Aplikacja_Zlecenia_Api::boot(); // 2.14.0: pakowanie ze zdjęciami i wiadomości w aplikacji.
         FotoZlecenia_Odpowiedzi::boot(); // 2.12.0: odpowiedzi klientów z Gmaila (WP-Cron co 10 minut).
         add_action( 'plugins_loaded', array( $this, 'check_requirements' ) );
         add_action( 'plugins_loaded', array( $this, 'init_admin_modules' ) );

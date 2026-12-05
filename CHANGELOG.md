@@ -1,5 +1,23 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.14.0] — 2026-12-04 — aplikacja na telefon: pakowanie ze zdjęciami i wiadomości
+
+### Added
+- **Zakładka „Pakowanie” w aplikacji:** opłacone zamówienia z galerii, w których jest co włożyć do paczki (odbitki,
+  karty, dodatki) — od najdawniej opłaconych, do statusu „Zrealizowane”. Przy każdej pozycji zdjęcia z liczbą sztuk
+  i nazwą pliku; stuknięcie powiększa zdjęcie. Wersji cyfrowej tu nie ma — wysyła się sama. Karty nie niosą ścieżek
+  NAS-a, kwot ani adresu klienta. Miniatury wydaje rdzeń FotoPanelu spod podpisanego adresu; połączony telefon
+  dostaje je przez filtr `fotopanel_file_access` (tylko miniatura i podgląd).
+- **Zakładka „Wiadomości” w aplikacji:** wątki zamówień z galerii (nieprzeczytane odpowiedzi klientów pierwsze,
+  ze znaczkiem na zakładce), wątek w kolejności rozmowy i odpowiedź z telefonu. Wysyłka i historia te same co w panelu
+  (`FotoZlecenia_Wiadomosci::wyslij`); otwarcie wątku oznacza odpowiedzi jako przeczytane. Do klienta bez wątku pisze
+  się z karty w „Pakowaniu”.
+- **„Spakowane — zrealizowane” na karcie pakowania:** po potwierdzeniu status „Zrealizowane” jak w panelu z zaznaczonym
+  „powiadom klienta” (klient dostaje wiadomość o realizacji, zamówienie znika z pakowania). Zmiana statusu
+  z wiadomością przeniesiona z ekranu panelu do `FotoZlecenia_Realizacja::zmien()` — jedna droga dla panelu i aplikacji.
+- API: `GET app/pakowanie`, `POST app/pakowanie/<id>`, `GET app/wiadomosci`, `GET|POST app/wiadomosci/<id>`;
+  `GET app/ja` zwraca też `nowe`.
+
 ## [2.13.1] — 2026-12-01 — same JPG po wydaniu dostępu = Zrealizowane
 
 ### Changed

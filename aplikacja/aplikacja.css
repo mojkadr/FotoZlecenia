@@ -1,4 +1,4 @@
-/* FotoZlecenia — aplikacja na telefon (2.8.0). Spokojna, natywna w dotyku: papier, grafit, zieleń „zaksięgowane”. */
+/* FotoZlecenia — aplikacja na telefon (2.8.0; 2.14.0: pakowanie i wiadomości). Spokojna, natywna w dotyku: papier, grafit, zieleń „zaksięgowane”. */
 :root {
   --tlo: #f4f2ee; --karta: #ffffff; --tekst: #1f2a2e; --szary: #6b7176; --linia: #e3dfd8;
   --zielen: #1e7a46; --zielen-tekst: #ffffff; --czerwien: #b3261e; --akcent: #1f2a2e;
@@ -65,11 +65,11 @@ input.kod { font: 600 28px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .
 .zrodla dt { color: var(--szary); }
 .zrodla dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .dol {
-  position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr);
   background: color-mix(in srgb, var(--karta) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   border-top: 1px solid var(--linia); padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
 }
-.dol button { border: 0; background: transparent; padding: 4px 0; font-size: 12px; color: var(--szary); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; }
+.dol button { border: 0; background: transparent; padding: 4px 0; font-size: 11px; color: var(--szary); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; }
 .dol .znak { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dol button[aria-current="page"] { color: var(--akcent); font-weight: 600; }
 .tlo { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); }
@@ -83,3 +83,32 @@ input.kod { font: 600 28px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .
   background: var(--tekst); color: var(--tlo); padding: 12px 16px; border-radius: 14px; font-size: 15px;
 }
 .toast.blad { background: var(--czerwien); color: #fff; }
+/* ---- 2.14.0: pakowanie — zdjęcia do włożenia do paczki ---- */
+.linia { margin: 14px 0 6px; font-weight: 600; font-size: 15px; }
+.zdjecia { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.zdjecie { position: relative; min-width: 0; }
+.zdjecie-przycisk { display: block; width: 100%; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--tlo); aspect-ratio: 1; }
+.zdjecie-przycisk img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zdjecie-brak { aspect-ratio: 1; border-radius: 10px; background: var(--tlo); color: var(--szary); font-size: 12px; display: grid; place-items: center; text-align: center; padding: 6px; }
+.zdjecie .ile { position: absolute; top: 6px; right: 6px; background: var(--tekst); color: var(--tlo); border-radius: 999px; padding: 1px 8px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+.zdjecie .plik { display: block; margin-top: 3px; font-size: 11px; line-height: 1.25; color: var(--szary); overflow-wrap: anywhere; }
+.zdjecie-duze {
+  position: fixed; inset: 0; z-index: 5; background: rgba(0, 0, 0, .92); color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+.zdjecie-duze img { max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px; }
+.zdjecie-duze p { margin: 0; font-size: 15px; text-align: center; overflow-wrap: anywhere; }
+.zdjecie-duze .przycisk-drugi { max-width: 320px; color: #fff; border-color: rgba(255, 255, 255, .5); }
+/* ---- 2.14.0: wiadomości ---- */
+.znak-ramka { position: relative; display: inline-flex; }
+.licznik { position: absolute; top: -4px; right: -11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--czerwien); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.watek-karta { cursor: pointer; }
+.znacznik.nowa { background: var(--zielen); color: var(--zielen-tekst); }
+.wstecz { border: 0; background: transparent; padding: 10px 4px; min-height: 44px; font-size: 17px; color: var(--zielen); }
+.rozmowa { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wpis { align-self: flex-end; max-width: 88%; background: var(--zielen); color: var(--zielen-tekst); border-radius: 16px 16px 4px 16px; padding: 8px 12px; }
+.wpis.klient { align-self: flex-start; background: var(--karta); color: var(--tekst); border-radius: 16px 16px 16px 4px; box-shadow: var(--cien); }
+.wpis.niewyslana { background: transparent; color: var(--czerwien); border: 1px dashed var(--czerwien); }
+.wpis-meta { font-size: 12px; opacity: .85; margin-bottom: 2px; overflow-wrap: anywhere; }
+.wpis-tresc { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
+textarea { width: 100%; font: inherit; padding: 12px 14px; border: 1px solid var(--linia); border-radius: 12px; background: var(--tlo); color: var(--tekst); resize: vertical; }

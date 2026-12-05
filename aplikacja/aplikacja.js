@@ -1,10 +1,10 @@
-// FotoZlecenia — aplikacja na telefon (2.8.0). Bez bibliotek; treść tylko przez textContent (dane z zamówień nie trafiają
+// FotoZlecenia — aplikacja na telefon (2.8.0; 2.14.0: pakowanie i wiadomości w aplikacja-zlecenia.js). Bez bibliotek; treść tylko przez textContent (dane z zamówień nie trafiają
 // do HTML). Dostęp: ciasteczko urządzenia (HttpOnly) — 401 = ekran parowania. Zmiany z nagłówkiem X-FZ-App.
 (() => {
   const API = document.body.dataset.api;
   const $ = (s, el = document) => el.querySelector(s);
   const zl = (grosze) => (grosze / 100).toLocaleString('pl-PL', { style: 'currency', currency: 'PLN' });
-  const TYTULY = { paruj: 'Połącz telefon', wplaty: 'Wpłaty', przychod: 'Przychód', urzadzenie: 'Telefon', start: 'FotoZlecenia' };
+  const TYTULY = { paruj: 'Połącz telefon', wplaty: 'Wpłaty', pakowanie: 'Pakowanie', wiadomosci: 'Wiadomości', watek: 'Wiadomość', przychod: 'Przychód', urzadzenie: 'Telefon', start: 'FotoZlecenia' };
   let ekran = 'start';
   let okres = 'miesiac';
 
@@ -41,7 +41,8 @@
     const polaczony = nazwa !== 'paruj' && nazwa !== 'start';
     $('[data-zakladki]').hidden = !polaczony;
     $('[data-odswiez]').hidden = !polaczony;
-    document.querySelectorAll('[data-zakladka]').forEach((b) => { b.toggleAttribute('aria-current', b.dataset.zakladka === nazwa); if (b.dataset.zakladka === nazwa) b.setAttribute('aria-current', 'page'); });
+    // Wątek to ekran „w głąb” — zakładka, z której się weszło, zostaje podświetlona.
+    if (nazwa !== 'watek') document.querySelectorAll('[data-zakladka]').forEach((b) => { b.toggleAttribute('aria-current', b.dataset.zakladka === nazwa); if (b.dataset.zakladka === nazwa) b.setAttribute('aria-current', 'page'); });
     if (nazwa === 'paruj') {
       const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
       $('[data-instaluj]').hidden = !(ios && !navigator.standalone);
@@ -136,11 +137,19 @@
     }
   }
 
+  /* ---- znaczek nowych odpowiedzi klientów na zakładce „Wiadomości” ---- */
+  function znaczek(ile) {
+    const z = $('[data-znaczek]');
+    z.textContent = ile > 0 ? String(ile) : '';
+    z.hidden = !(ile > 0);
+  }
+
   /* ---- telefon ---- */
   async function ja() {
     const d = await zapytaj('ja');
     const dl = $('[data-ja]');
     dl.replaceChildren();
+    znaczek(d.nowe);
     [['Sklep', d.sklep], ['Konto', d.uzytkownik], ['Ten telefon', d.urzadzenie], ['Połączony od', d.od]].forEach(([k, v]) => {
       const dt = document.createElement('dt'); dt.textContent = k;
       const dd = document.createElement('dd'); dd.textContent = v;
@@ -155,6 +164,9 @@
     (ODSWIEZ[nazwa] || (() => Promise.resolve()))().catch(pokazBlad);
   }
 
+  // Dla aplikacja-zlecenia.js (pakowanie, wiadomości): te same zapytania, komunikaty i przełączanie ekranów.
+  window.FZApp = { $, zapytaj, toast, pokazBlad, pokaz, otworz, znaczek, arkusz, ODSWIEZ, ekran: () => ekran };
+
   /* ---- zdarzenia ---- */
   $('[data-paruj-form]').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -164,6 +176,7 @@
     try {
       await zapytaj('paruj', { method: 'POST', body: { kod: $('[data-kod]').value, nazwa: $('[data-nazwa]').value } });
       $('[data-kod]').value = '';
+      await ja(); // Licznik nowych odpowiedzi klientów od razu po połączeniu.
       otworz('wplaty');
     } catch (err) {
       blad.textContent = err.message;
@@ -187,7 +200,11 @@
     if (!(await arkusz('Odłączyć ten telefon?', 'Aplikacja poprosi o nowy kod parowania z panelu.', 'Odłącz'))) return;
     try { await zapytaj('odlacz', { method: 'POST', body: {} }); pokaz('paruj'); } catch (e) { pokazBlad(e); }
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ODSWIEZ[ekran]) otworz(ekran); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !ODSWIEZ[ekran]) return;
+    otworz(ekran);
+    if (ekran !== 'urzadzenie') ja().catch(() => {}); // Powrót do aplikacji odświeża też licznik odpowiedzi.
+  });
 
   ja().then(() => otworz('wplaty')).catch((e) => { if (!(e instanceof BrakPolaczenia)) { pokaz('paruj'); toast(e.message, true); } });
 })();

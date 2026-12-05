@@ -182,6 +182,10 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     bash ~/migracja-e2e.sh                # PhotoJob → FotoZlecenia (z migracja-staging.php i ~/fz.zip): zasiew, aktywacja, strażniki
     NODE_PATH=… node tests/e2e/fotozlecenia-panel.e2e.js <ciasteczka> <zrzuty> [edge|firefox]   # nazwa, menu, brak ostrzeżenia HPOS
     wp eval-file ~/galerie-staging.php prepare | stan | cleanup   # zamówienie z galerii (Woo, przelew) do ręcznego testu A1
+    # Aplikacja 2.14.0 (pakowanie ze zdjęciami, wiadomości): tmp-admin.sh create → pakowanie-staging.php prepare (wypisuje G_ID, PLIKI)
+    #   → aplikacja-zlecenia-staging.php oplac <G_ID> (wypisuje numer) → node tests/e2e/aplikacja-zlecenia.e2e.js <ciasteczka> <zrzuty>
+    #   <G_ID> <numer> <PLIKI> (WebKit iPhone 13; wyświetlenie zdjęć w Edge z profilem iPhone'a — WebKit na Windows nie dekoduje AVIF)
+    #   → aplikacja-zlecenia-staging.php stan <G_ID> | cleanup <G_ID> → pakowanie-staging.php cleanup → tmp-admin.sh delete
     wp eval-file ~/lista-staging.php prepare | stan | cleanup     # wspólna lista: A (galeria, kasa Woo), B (galeria, FC), C (spoza sklepu)
     NODE_PATH=… node tests/e2e/lista.e2e.js <ciasteczka> <zrzuty> <A_WOO> <A_GAL> <B_GAL> <C_WOO> [edge|firefox]  # po każdym przebiegu nowe prepare
     wp eval-file ~/stronicowanie-staging.php prepare | cleanup    # 25 zamówień sklepu + 3 z galerii na granicach stron

@@ -55,20 +55,7 @@ class FotoZlecenia_Galerie_Page {
 
     /** @return array{typ: string, tekst: string} */
     private static function zmien_status( $id, $numer, $status, $powiadom, $domyslny = FotoZlecenia_Realizacja::DOMYSLNY ) {
-        $byl = FotoZlecenia_Realizacja::statusy( array( $id ) )[ $id ] ?? $domyslny;
-        if ( ! FotoZlecenia_Realizacja::ustaw( $id, $status, get_current_user_id(), $domyslny ) ) {
-            return array( 'typ' => 'error', 'tekst' => 'Nie udało się zapisać statusu.' );
-        }
-        $tekst = sprintf( 'Zamówienie #%s: %s.', $numer, FotoZlecenia_Realizacja::STATUSY[ $status ] );
-        $tresc = $byl === $status || ! $powiadom ? '' : FotoZlecenia_Realizacja::tresc( $status, $numer );
-        if ( '' === $tresc ) {
-            return array( 'typ' => 'success', 'tekst' => $tekst );
-        }
-        $wynik = FotoZlecenia_Wiadomosci::wyslij( 'galeria', $id, $tresc, get_current_user_id() );
-        if ( is_wp_error( $wynik ) ) {
-            return array( 'typ' => 'error', 'tekst' => $tekst . ' Klient nie dostał wiadomości: ' . $wynik->get_error_message() );
-        }
-        return array( 'typ' => $wynik['ok'] ? 'success' : 'error', 'tekst' => $tekst . ' Wiadomość do klienta: ' . $wynik['komunikat'] );
+        return FotoZlecenia_Realizacja::zmien( $id, $numer, $status, $powiadom, $domyslny, get_current_user_id() ); // 2.14.0: wspólne z aplikacją.
     }
 
     /** Stary adres (zakładki, zakładki przeglądarki) — schowany w menu, pokazuje wspólną listę. */

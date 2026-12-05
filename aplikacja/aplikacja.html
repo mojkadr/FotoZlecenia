@@ -47,6 +47,31 @@
     <div class="pusto" data-wplaty-pusto hidden><p class="pusto-znak">✓</p><p>Nic nie czeka na wpłatę.</p></div>
   </section>
 
+  <section data-ekran="pakowanie" hidden>
+    <p class="podsumowanie" data-pak-suma></p>
+    <ul class="lista" data-pak></ul>
+    <div class="pusto" data-pak-pusto hidden><p class="pusto-znak">✓</p><p>Nic nie czeka na spakowanie.</p></div>
+  </section>
+
+  <section data-ekran="wiadomosci" hidden>
+    <ul class="lista" data-watki></ul>
+    <div class="pusto" data-watki-pusto hidden><p class="pusto-znak">✉</p><p>Nie ma jeszcze wiadomości przy zamówieniach.</p><p class="szary">Do klienta napiszesz z zakładki „Pakowanie”.</p></div>
+  </section>
+
+  <section data-ekran="watek" hidden>
+    <button type="button" class="wstecz" data-watek-wstecz>‹ Wróć</button>
+    <p class="kto" data-watek-kto></p>
+    <p class="szary" data-watek-sesja></p>
+    <ol class="rozmowa" data-watek-wpisy></ol>
+    <p class="szary" data-watek-pusto hidden>Nie było jeszcze wiadomości do tego klienta.</p>
+    <form class="ramka" data-watek-form>
+      <label for="tresc">Wiadomość do klienta</label>
+      <textarea id="tresc" rows="4" maxlength="5000" required data-watek-tresc></textarea>
+      <button class="przycisk-glowny" data-watek-wyslij>Wyślij do klienta</button>
+    </form>
+    <p class="szary" data-watek-bez-adresu hidden>To zamówienie nie ma adresu e-mail klienta — zadzwoń albo napisz z poczty.</p>
+  </section>
+
   <section data-ekran="przychod" hidden>
     <div class="segmenty" role="tablist" data-okresy>
       <button type="button" data-okres="miesiac" aria-selected="true">Ten miesiąc</button>
@@ -79,6 +104,8 @@
 
 <nav class="dol" data-zakladki hidden>
   <button type="button" data-zakladka="wplaty" aria-current="page"><svg class="znak" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>Wpłaty</button>
+  <button type="button" data-zakladka="pakowanie"><svg class="znak" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5zM3.5 8 12 12.5 20.5 8M12 12.5V21"/></svg>Pakowanie</button>
+  <button type="button" data-zakladka="wiadomosci"><span class="znak-ramka"><svg class="znak" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg><span class="licznik" data-znaczek hidden></span></span>Wiadomości</button>
   <button type="button" data-zakladka="przychod"><svg class="znak" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Przychód</button>
   <button type="button" data-zakladka="urzadzenie"><svg class="znak" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>Telefon</button>
 </nav>
@@ -90,7 +117,13 @@
   <button type="button" class="przycisk-glowny" data-arkusz-tak></button>
   <button type="button" class="przycisk-drugi" data-arkusz-nie>Anuluj</button>
 </div>
+<div class="zdjecie-duze" role="dialog" aria-modal="true" aria-label="Zdjęcie" data-zdjecie hidden>
+  <img alt="" data-zdjecie-img>
+  <p data-zdjecie-opis></p>
+  <button type="button" class="przycisk-drugi" data-zdjecie-zamknij>Zamknij</button>
+</div>
 <div class="toast" role="status" data-toast hidden></div>
 <script src="{{JS}}"></script>
+<script src="{{JS_ZLECENIA}}"></script>
 </body>
 </html>

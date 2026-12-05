@@ -36,8 +36,8 @@ class FotoZlecenia_Aplikacja_Api {
 
     /* ---------------------------------------------------------------- dostęp */
 
-    /** Odpowiedź bez pamięci podręcznej (przeglądarka, LiteSpeed). */
-    private static function bez_cache( $dane, $status = 200 ) {
+    /** Odpowiedź bez pamięci podręcznej (przeglądarka, LiteSpeed). Publiczna od 2.14.0 — używa jej też API zleceń. */
+    public static function bez_cache( $dane, $status = 200 ) {
         if ( ! defined( 'DONOTCACHEPAGE' ) ) {
             define( 'DONOTCACHEPAGE', true );
         }
@@ -80,7 +80,8 @@ class FotoZlecenia_Aplikacja_Api {
     public static function ja() {
         $u = wp_get_current_user();
         $d = FotoZlecenia_Aplikacja_Urzadzenia::z_ciasteczka();
-        return self::bez_cache( array( 'uzytkownik' => (string) $u->display_name, 'urzadzenie' => (string) ( $d['nazwa'] ?? '' ), 'od' => null === $d ? '' : get_date_from_gmt( $d['utworzone'], 'd.m.Y' ), 'sklep' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ) );
+        $nowe = array_sum( array_column( FotoZlecenia_Wiadomosci::nowe_odpowiedzi(), 'ile' ) ); // 2.14.0: znaczek na zakładce „Wiadomości”.
+        return self::bez_cache( array( 'uzytkownik' => (string) $u->display_name, 'urzadzenie' => (string) ( $d['nazwa'] ?? '' ), 'od' => null === $d ? '' : get_date_from_gmt( $d['utworzone'], 'd.m.Y' ), 'sklep' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), 'nowe' => (int) $nowe ) );
     }
 
     public static function wplaty() {
@@ -190,6 +191,7 @@ class FotoZlecenia_Aplikacja_Api {
             '{{API}}'      => esc_url( rest_url( self::NS . '/app/' ) ),
             '{{CSS}}'      => esc_url( self::plik( 'aplikacja.css' ) ),
             '{{JS}}'       => esc_url( self::plik( 'aplikacja.js' ) ),
+            '{{JS_ZLECENIA}}' => esc_url( self::plik( 'aplikacja-zlecenia.js' ) ), // 2.14.0
             '{{MANIFEST}}' => esc_url( self::adres() . 'manifest.webmanifest' ),
             '{{IKONA}}'    => esc_url( self::plik( 'ikona-180.png' ) ),
             '{{SKLEP}}'    => esc_html( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
