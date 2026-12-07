@@ -62,10 +62,12 @@ wgraj)
 	rm -f ~/liczby-po.txt
 	wp plugin is-active litespeed-cache 2>/dev/null && wp litespeed-purge all
 	ZLE=0; N=0
+	unzip -Z1 "$ZIP" | grep -v '/$' > ~/fz-pliki.txt # plik, nie „< <(…)” — plink na Hostido nie ma /dev/fd
 	while IFS= read -r F; do
 		N=$((N + 1))
 		[ "$(unzip -p "$ZIP" "$F" | md5sum | cut -d' ' -f1)" = "$(md5sum < "wp-content/plugins/$F" | cut -d' ' -f1)" ] || { ZLE=$((ZLE + 1)); echo "RÓŻNY: $F"; }
-	done < <(unzip -Z1 "$ZIP" | grep -v '/$')
+	done < ~/fz-pliki.txt
+	rm -f ~/fz-pliki.txt
 	NA_SERWERZE=$(find wp-content/plugins/fotozlecenia -type f | wc -l)
 	echo "pliki: paczka $N, identyczne $((N - ZLE)), różne $ZLE | w katalogu wtyczki na serwerze: $NA_SERWERZE"
 	;;
