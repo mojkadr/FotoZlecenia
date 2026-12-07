@@ -38,6 +38,11 @@ $zly = FotoZlecenia_Wiadomosci::mail_galerii( 'Sklep <b>', 'https://x.example/',
 t_assert( 'error: HTML z formularza i z nazw trafia do maila jako tekst (żadnego <a>, <script>, <b>)', array( str_contains( $zly['html'], '<script>' ), str_contains( $zly['html'], '<a href="https://zly.example"' ), str_contains( $zly['html'], '&lt;script&gt;alert(1)&lt;/script&gt;' ), str_contains( $zly['html'], 'Sklep &lt;b&gt;' ), str_contains( $zly['html'], 'Sesja &quot;A&quot;' ) ), array( false, false, true, true, true ) );
 t_assert( 'mail bez sesji: sam numer w nagłówku karty', str_contains( FotoZlecenia_Wiadomosci::mail_galerii( 'S', 'https://x.example/', 'P61', '', 'T' )['html'], 'Wiadomość do zamówienia #P61</p>' ), true );
 
+/* --- 2.14.2: Reply-To na Gmail z „Odpowiedzi klientów” (strona bez mu-pluginu Reply-To, np. wkadrze.eu) */
+$html_tylko = array( 'Content-Type: text/html; charset=UTF-8' );
+t_assert( '2.14.2: konto Gmail z hasłem → Reply-To na ten Gmail (odpowiedź klienta trafia tam, skąd czyta panel)', FotoZlecenia_Wiadomosci::naglowki( array( 'login' => 'sklep@gmail.com', 'haslo' => 'zaszyfrowane' ) ), array( 'Content-Type: text/html; charset=UTF-8', 'Reply-To: sklep@gmail.com' ) );
+t_assert( 'error: bez opcji, bez hasła, enter w adresie (wstrzyknięcie Bcc), opcja nie-tablica → bez Reply-To', array( FotoZlecenia_Wiadomosci::naglowki( array() ), FotoZlecenia_Wiadomosci::naglowki( array( 'login' => 'sklep@gmail.com', 'haslo' => '' ) ), FotoZlecenia_Wiadomosci::naglowki( array( 'login' => "sklep@gmail.com\r\nBcc: obcy@example.com", 'haslo' => 'x' ) ), FotoZlecenia_Wiadomosci::naglowki( 'zle' ) ), array( $html_tylko, $html_tylko, $html_tylko, $html_tylko ) );
+
 /* --- historia w panelu */
 t_assert( 'historia pusta → informacja zamiast listy', FotoZlecenia_Wiadomosci::historia_html( array() ), '<p class="fz-wiad-pusto" data-fz-wiad-pusto>Nie było jeszcze wiadomości do klienta.</p>' );
 $h = FotoZlecenia_Wiadomosci::historia_html( array(

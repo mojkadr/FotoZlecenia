@@ -10,6 +10,9 @@
 - Filtr statusu bez Woo ma własne pozycje: „Czeka na wpłatę”, „Opłacone”, „Anulowane” (stany zamówień z galerii).
 - Komunikat „wymaga WooCommerce” tylko wtedy, gdy nie ma ani Woo, ani FotoWyboru z kontraktem zleceń; „Status systemu”
   pokazuje „Zamówienia z galerii FotoWyboru (bez WooCommerce)”.
+- „Wiadomość do zamówienia #…” ma `Reply-To` na Gmail z „Odpowiedzi klientów” (gdy konto i hasło są ustawione).
+  Wcześniej robił to tylko mu-plugin na serwerze Magdy; na stronie, która wysyła z adresu domeny bez Reply-To
+  (wkadrze.eu), „Odpowiedz” klienta szła na adres domeny i panel jej nie widział. Pozostałe maile strony bez zmian.
 
 ## [2.14.1] — 2026-12-05 — „Konto klienta” pokazuje drugi link do zdjęć
 

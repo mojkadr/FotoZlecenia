@@ -90,6 +90,13 @@ class FotoZlecenia_Wiadomosci {
         return array( 'temat' => sprintf( 'Wiadomość do zamówienia #%s — %s', $numer, $sklep ), 'html' => $html );
     }
 
+    /** 2.14.2: Reply-To na Gmail z „Odpowiedzi klientów” (konto z hasłem) — „Odpowiedz” trafia tam, skąd czyta panel, bez mu-pluginu na serwerze. */
+    public static function naglowki( $odpowiedzi ) {
+        $login = is_array( $odpowiedzi ) && '' !== (string) ( $odpowiedzi['haslo'] ?? '' ) ? (string) ( $odpowiedzi['login'] ?? '' ) : '';
+        $html  = array( 'Content-Type: text/html; charset=UTF-8' );
+        return false === filter_var( $login, FILTER_VALIDATE_EMAIL ) ? $html : array_merge( $html, array( 'Reply-To: ' . $login ) );
+    }
+
     /**
      * Historia wiadomości (najnowsze u góry) jako HTML panelu. `ok`: true = poczta przyjęła, false = nie wyszło,
      * null = nie wiemy (notatka WooCommerce — mail wysyła WooCommerce).
@@ -283,7 +290,7 @@ class FotoZlecenia_Wiadomosci {
             return new WP_Error( 'fotozlecenia_brak', 'Nie ma takiego zamówienia z galerii.' );
         }
         $mail = self::mail_galerii( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), home_url( '/' ), $lista[0]['numer'], $lista[0]['sesja'], $tresc );
-        $ok   = wp_mail( $email, $mail['temat'], $mail['html'], array( 'Content-Type: text/html; charset=UTF-8' ) );
+        $ok   = wp_mail( $email, $mail['temat'], $mail['html'], self::naglowki( get_option( FotoZlecenia_Odpowiedzi::OPCJA, array() ) ) );
         $wpdb->insert( self::tabela(), array( 'galeria_id' => $id, 'numer' => (string) $lista[0]['numer'], 'email' => $email, 'tresc' => $tresc, 'autor' => $autor, 'wyslano' => current_time( 'mysql', true ), 'ok' => $ok ? 1 : 0 ) );
         return $ok ? array( 'ok' => true, 'komunikat' => 'Wysłano na ' . $email . '.' ) : array( 'ok' => false, 'komunikat' => 'Mail nie wyszedł (błąd poczty) — wiadomość jest w historii jako niewysłana. Spróbuj za chwilę jeszcze raz.' );
     }

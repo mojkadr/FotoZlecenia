@@ -84,6 +84,9 @@ if ( null !== $fz_komunikat ) {
 	printf( "    czerwony komunikat „potrzebują WooCommerce”: %s\n", '' === trim( $fz_komunikat ) ? 'nie ma (dobrze)' : 'JEST' );
 }
 
+$fz_reply = preg_grep( '/^Reply-To: /', FotoZlecenia_Wiadomosci::naglowki( get_option( FotoZlecenia_Odpowiedzi::OPCJA, array() ) ) );
+printf( "Reply-To wiadomości do klienta: %s\n", array() === $fz_reply ? 'brak (konto Gmail w „Odpowiedziach klientów” nieustawione)' : '@' . substr( (string) strrchr( (string) reset( $fz_reply ), '@' ), 1 ) );
+
 $fz_ekran(
 	'NAS (druk)',
 	static function () {

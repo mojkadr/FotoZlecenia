@@ -160,6 +160,9 @@ $cases = array(
 	array( 'admin/class-pjo-orders-dashboard.php', "        if ( ! function_exists( 'wc_get_orders' ) ) {", '        if ( false ) {', '2.14.2: bez WooCommerce „Zamówienia” kończą się błędem krytycznym (wc_get_orders)' ),
 	array( 'includes/class-accounting-table-generator.php', "        if ( ! function_exists( 'wc_get_orders' ) ) {", '        if ( false ) {', '2.14.2: bez WooCommerce raport księgowy kończy się błędem krytycznym' ),
 	array( 'includes/class-fz-lista.php', 'return array() === $woo_statusy ? self::STATUSY_BEZ_WOO : $woo_statusy;', 'return $woo_statusy;', '2.14.2: bez WooCommerce filtr statusu pusty (nie da się zawęzić zamówień z galerii)' ),
+	array( 'includes/class-fz-wiadomosci.php', "array_merge( \$html, array( 'Reply-To: ' . \$login ) )", '$html', '2.14.2: bez Reply-To odpowiedź klienta idzie na adres domeny, panel jej nie widzi' ),
+	array( 'includes/class-fz-wiadomosci.php', "is_array( \$odpowiedzi ) && '' !== (string) ( \$odpowiedzi['haslo'] ?? '' ) ?", 'is_array( $odpowiedzi ) ?', '2.14.2: Reply-To na Gmail, którego panel nie czyta (konto bez hasła)' ),
+	array( 'includes/class-fz-wiadomosci.php', 'false === filter_var( $login, FILTER_VALIDATE_EMAIL )', "'' === \$login", '2.14.2: adres z enterem w Reply-To (wstrzyknięcie nagłówka Bcc)' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {
