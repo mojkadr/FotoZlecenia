@@ -1,0 +1,102 @@
+<?php
+/**
+ * 2.14.2 — próba ekranów FotoZleceń na stronie bez WooCommerce. Tylko odczyt: renderuje ekrany do bufora jako
+ * administrator i wypisuje same liczby (bez nazw klientów, sesji i adresów), ostrzeżenia PHP i błędy.
+ *   staging (Woo jest, udajemy jego brak):  wp --skip-plugins=woocommerce eval-file ~/bez-woo-staging.php
+ *   wkadrze.eu (Woo nie ma):                wp eval-file ~/bez-woo-staging.php
+ * Kod wyjścia 1, gdy którykolwiek ekran rzucił błąd albo ostrzeżenie PHP.
+ *
+ * @package FotoZlecenia
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 1 );
+}
+
+$fz_admin = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+wp_set_current_user( (int) ( $fz_admin[0] ?? 0 ) );
+printf(
+	"FotoZlecenia %s | WooCommerce: %s | zamówienia z galerii (kontrakt FotoWyboru): %s | uprawnienie do zamówień: %s\n",
+	defined( 'FOTOZLECENIA_VERSION' ) ? FOTOZLECENIA_VERSION : '-',
+	class_exists( 'WooCommerce' ) ? 'JEST' : 'brak',
+	FotoZlecenia_Galerie::dostepne() ? 'tak' : 'NIE',
+	current_user_can( 'fotozlecenia_manage_orders' ) ? 'tak' : 'NIE'
+);
+if ( ! current_user_can( 'fotozlecenia_manage_orders' ) ) {
+	echo "Administrator bez uprawnień FotoZleceń — wtyczka nieaktywowana? Przerywam (ekrany skończyłyby się wp_die).\n";
+	exit( 1 );
+}
+
+$fz_problemy = 0;
+
+/** Renderuje jeden ekran; zwraca HTML albo null przy błędzie. Ostrzeżenia PHP liczone jako problem. */
+$fz_ekran = static function ( $nazwa, callable $render ) use ( &$fz_problemy ) {
+	$ostrzezenia = array();
+	set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- próba, tylko odczyt.
+		static function ( $nr, $tekst, $plik, $linia ) use ( &$ostrzezenia ) {
+			$ostrzezenia[] = basename( (string) $plik ) . ':' . $linia . ' ' . $tekst;
+			return true;
+		}
+	);
+	ob_start();
+	$blad = '';
+	try {
+		$render();
+	} catch ( Throwable $e ) {
+		$blad = get_class( $e ) . ': ' . $e->getMessage() . ' (' . basename( $e->getFile() ) . ':' . $e->getLine() . ')';
+	}
+	$html = (string) ob_get_clean();
+	restore_error_handler();
+	$fz_problemy += ( '' === $blad ? 0 : 1 ) + count( $ostrzezenia );
+	printf( "%-22s %s  %6d B\n", $nazwa, '' === $blad ? 'OK ' : 'BŁĄD', strlen( $html ) );
+	foreach ( array_merge( '' === $blad ? array() : array( $blad ), array_slice( array_unique( $ostrzezenia ), 0, 5 ) ) as $linia ) {
+		echo "    ! {$linia}\n";
+	}
+	return '' === $blad ? $html : null;
+};
+
+$fz_html = $fz_ekran( 'Zamówienia', static fn () => FotoZlecenia_Orders_Dashboard::get_instance()->render_page() );
+if ( null !== $fz_html ) {
+	printf(
+		"    wiersze z galerii: %d | pozycje filtra statusu: %s\n",
+		substr_count( $fz_html, 'data-fz-galeria-wiersz' ),
+		preg_match( '/<select[^>]*name="status"[^>]*>(.*?)<\/select>/s', $fz_html, $m ) ? (string) preg_match_all( '/<option/', $m[1] ) : 'brak filtra'
+	);
+}
+$fz_ekran( 'Raport księgowy', static fn () => FotoZlecenia_Accounting_Report_Page::get_instance()->render() );
+$fz_ekran(
+	'Raport — dane roku',
+	static function () {
+		$z = FotoZlecenia_Accounting_Table_Generator::get_instance()->get_orders( gmdate( 'Y' ) . '-01-01', gmdate( 'Y-m-d' ) );
+		printf( 'zamówień w raporcie od 1.01: %d | ', count( $z ) );
+	}
+);
+$fz_ekran( 'Ustawienia', static fn () => FotoZlecenia_Settings::get_instance()->render_page() );
+$fz_ekran( 'Archiwum', static fn () => FotoZlecenia_Archiwum_Page::get_instance()->render() );
+$fz_ekran( 'Konto klienta', static fn () => FotoZlecenia_Konto_Page::render() );
+$fz_ekran( 'Aplikacja', static fn () => FotoZlecenia_Aplikacja_Admin::render() );
+$fz_glowna = $fz_ekran( 'Start FotoZleceń', static fn () => FotoZlecenia_Admin_Menu::get_instance()->render_main_page() );
+if ( null !== $fz_glowna ) {
+	printf( "    status „bez WooCommerce”: %s\n", str_contains( $fz_glowna, 'Zamówienia z galerii FotoWyboru (bez WooCommerce)' ) ? 'tak' : 'NIE' );
+}
+$fz_komunikat = $fz_ekran( 'Komunikat o Woo', static fn () => FotoZlecenia_Plugin::get_instance()->woocommerce_missing_notice() );
+if ( null !== $fz_komunikat ) {
+	printf( "    czerwony komunikat „potrzebują WooCommerce”: %s\n", '' === trim( $fz_komunikat ) ? 'nie ma (dobrze)' : 'JEST' );
+}
+
+$fz_ekran(
+	'NAS (druk)',
+	static function () {
+		$q    = new FotoZlecenia_QNAP_Client();
+		$root = FotoZlecenia_Galerie_Druk::print_root();
+		if ( ! $q->login() ) {
+			echo 'logowanie do NAS-a NIEUDANE | ';
+			return;
+		}
+		printf( 'logowanie OK | folder druku %s: %s | ', $root, $q->folder_exists( $root ) ? 'jest' : 'nie ma (powstanie przy pierwszej paczce)' );
+		$q->logout();
+	}
+);
+
+printf( "problemów (błędy + ostrzeżenia PHP): %d\n", $fz_problemy );
+exit( $fz_problemy > 0 ? 1 : 0 );

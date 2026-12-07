@@ -1,5 +1,16 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.14.2] — 2026-12-07 — działa bez WooCommerce (same galerie FotoWyboru)
+
+### Fixed
+- Strona bez WooCommerce (np. wkadrze.eu: FotoWybór na Fluent Carcie): „Zamówienia” i raport księgowy kończyły się
+  błędem krytycznym (`wc_get_orders()`, `wc_get_order_statuses()` wołane bez sprawdzenia). Teraz lista pokazuje
+  zamówienia z galerii i archiwum (bez zamówień sklepu, okno dat bez granic — wszystkie z zakresu na jednej stronie),
+  a raport liczy galerie i archiwum.
+- Filtr statusu bez Woo ma własne pozycje: „Czeka na wpłatę”, „Opłacone”, „Anulowane” (stany zamówień z galerii).
+- Komunikat „wymaga WooCommerce” tylko wtedy, gdy nie ma ani Woo, ani FotoWyboru z kontraktem zleceń; „Status systemu”
+  pokazuje „Zamówienia z galerii FotoWyboru (bez WooCommerce)”.
+
 ## [2.14.1] — 2026-12-05 — „Konto klienta” pokazuje drugi link do zdjęć
 
 ### Added

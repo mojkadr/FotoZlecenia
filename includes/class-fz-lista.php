@@ -30,6 +30,24 @@ class FotoZlecenia_Lista {
         'wc-failed'     => 'cancelled',
     );
 
+    /** 2.14.2: pozycje filtra statusu na stronie bez WooCommerce — klucze ze `STATUS_WC`, po jednej na stan galerii. */
+    const STATUSY_BEZ_WOO = array(
+        'wc-pending'    => 'Czeka na wpłatę',
+        'wc-processing' => 'Opłacone',
+        'wc-cancelled'  => 'Anulowane',
+    );
+
+    /**
+     * Pozycje filtra statusu: statusy sklepu WooCommerce, a bez Woo (strona tylko z galeriami FotoWyboru, np. wkadrze)
+     * — stany zamówień z galerii.
+     *
+     * @param array<string, string> $woo_statusy wynik `wc_get_order_statuses()` albo pusta tablica bez Woo
+     * @return array<string, string>
+     */
+    public static function statusy_filtra( array $woo_statusy ) {
+        return array() === $woo_statusy ? self::STATUSY_BEZ_WOO : $woo_statusy;
+    }
+
     /**
      * Filtr dat listy (`Y-m-d`, czas strony) → `date_created` dla `wc_get_orders` jako znaczniki czasu: „od...do”,
      * „>=od” albo „<=do”; null = bez zakresu (zła data = bez tej granicy). Zapis „>=OD...DO 23:59:59” (do 2.3.0)

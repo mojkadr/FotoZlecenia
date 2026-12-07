@@ -157,6 +157,9 @@ $cases = array(
 	array( 'includes/class-fz-konto.php', "'dodatkowy'  => \$widac && \$ma_cos && \$do > \$now ? (string) ( \$row['extra_url'] ?? '' ) : '',", "'dodatkowy'  => (string) ( \$row['extra_url'] ?? '' ),", 'Konto 2.14.1: drugi link pokazany przy zamówieniu po terminie albo anulowanym (klient go nie widzi)' ),
 	array( 'includes/class-fz-konto.php', "'dodatkowy' => 'active' === \$klucz ? (string) \$dodatkowy : '' )", "'dodatkowy' => (string) \$dodatkowy )", 'Konto 2.14.1: drugi link przy cofniętym wydaniu wersji cyfrowej' ),
 	array( 'includes/class-fz-konto.php', "            'dodatkowy'  => \$widac && \$ma_cos && \$do > \$now ? (string) ( \$row['extra_url'] ?? '' ) : '',\n", "            'dodatkowy'  => '',\n", 'Konto 2.14.1: panel nie pokazuje drugiego linku, który klient ma na koncie' ),
+	array( 'admin/class-pjo-orders-dashboard.php', "        if ( ! function_exists( 'wc_get_orders' ) ) {", '        if ( false ) {', '2.14.2: bez WooCommerce „Zamówienia” kończą się błędem krytycznym (wc_get_orders)' ),
+	array( 'includes/class-accounting-table-generator.php', "        if ( ! function_exists( 'wc_get_orders' ) ) {", '        if ( false ) {', '2.14.2: bez WooCommerce raport księgowy kończy się błędem krytycznym' ),
+	array( 'includes/class-fz-lista.php', 'return array() === $woo_statusy ? self::STATUSY_BEZ_WOO : $woo_statusy;', 'return $woo_statusy;', '2.14.2: bez WooCommerce filtr statusu pusty (nie da się zawęzić zamówień z galerii)' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {

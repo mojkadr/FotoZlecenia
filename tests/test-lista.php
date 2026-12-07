@@ -55,3 +55,11 @@ $woo = array( array( 'ts' => FotoZlecenia_Lista::ts( '2026-11-24 12:00:00' ), 'd
 $wiersze = FotoZlecenia_Lista::wplec( $woo, array( $gal( 7, 'fc', '7', 'paid', '2026-11-20 08:00:00' ), $gal( 5, 'fc', '5', 'paid', '2026-11-24 13:00:00' ), $gal( 6, 'fc', '6', 'paid', '2026-11-24 08:00:00' ) ) );
 t_assert( 'wplatanie: najnowsze z galerii przed sklepem, równe po wierszu sklepu, starsze na końcu', array_map( static fn ( array $w ): string => 'woo' === $w['typ'] ? $w['dane'] : 'G' . $w['dane']['id'], $wiersze ), array( 'G5', 'W1', 'W2', 'G6', 'G7' ) );
 t_assert( 'wplatanie: strona bez zamówień sklepu = same zamówienia z galerii od najnowszego', array_map( static fn ( array $w ): int => $w['dane']['id'], FotoZlecenia_Lista::wplec( array(), array( $gal( 1, 'fc', '1', 'paid', '2026-11-01 08:00:00' ), $gal( 2, 'fc', '2', 'paid', '2026-11-02 08:00:00' ) ) ) ), array( 2, 1 ) );
+
+/* --- 2.14.2: filtr statusu bez WooCommerce (strona tylko z galeriami FotoWyboru) */
+$bez_woo = FotoZlecenia_Lista::statusy_filtra( array() );
+t_assert( 'bez WooCommerce filtr statusu ma własną listę: czeka na wpłatę, opłacone, anulowane', array_keys( $bez_woo ), array( 'wc-pending', 'wc-processing', 'wc-cancelled' ) );
+t_assert( 'każda pozycja listy bez Woo filtruje zamówienia z galerii (czeka / opłacone / anulowane)', array_map( fn ( $k ) => FotoZlecenia_Lista::STATUS_WC[ $k ] ?? null, array_keys( $bez_woo ) ), array( 'pending', 'paid', 'cancelled' ) );
+t_assert( 'filtr „opłacone” bez Woo zostawia tylko opłacone zamówienia z galerii', array_column( FotoZlecenia_Lista::rozdziel( $galerie, array( 'status' => 'wc-processing' ) )['osobne'], 'id' ), array( 2, 3 ) );
+$woo_statusy = array( 'wc-pending' => 'Oczekujące na płatność', 'wc-processing' => 'W trakcie realizacji', 'wc-sesja-druk' => 'Druk' );
+t_assert( 'error: z WooCommerce lista statusów Woo bez zmian (także własne statusy sklepu)', FotoZlecenia_Lista::statusy_filtra( $woo_statusy ), $woo_statusy );

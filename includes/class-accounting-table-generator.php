@@ -61,6 +61,9 @@ class FotoZlecenia_Accounting_Table_Generator {
      * @return array Tablica zamówień
      */
     public function get_woo_orders( $date_from, $date_to = null, $statuses = array( 'completed', 'processing' ) ) {
+        if ( ! function_exists( 'wc_get_orders' ) ) {
+            return array(); // 2.14.2: strona bez WooCommerce — raport z galerii i archiwum.
+        }
         // Jeśli nie podano daty końcowej, użyj dzisiejszej daty
         if ( null === $date_to ) {
             $date_to = current_time( 'Y-m-d' );

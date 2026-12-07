@@ -169,6 +169,9 @@ class FotoZlecenia_Admin_Menu {
                             if ( class_exists( 'WooCommerce' ) ) {
                                 echo '<span class="dashicons dashicons-yes-alt" style="color: green;"></span> ';
                                 _e( 'WooCommerce jest aktywne', 'fotozlecenia' );
+                            } elseif ( FotoZlecenia_Galerie::dostepne() ) { // 2.14.2: strona bez Woo, same galerie.
+                                echo '<span class="dashicons dashicons-yes-alt" style="color: green;"></span> ';
+                                _e( 'Zamówienia z galerii FotoWyboru (bez WooCommerce)', 'fotozlecenia' );
                             } else {
                                 echo '<span class="dashicons dashicons-dismiss" style="color: red;"></span> ';
                                 _e( 'WooCommerce nie jest aktywne', 'fotozlecenia' );

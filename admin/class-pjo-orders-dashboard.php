@@ -625,7 +625,7 @@ class FotoZlecenia_Orders_Dashboard {
         list( $orders, $total, $gorna, $dolna ) = $this->pobierz_strone( $f, $is_worker );
         $total_pages = max( 1, (int) ceil( $total / $f['per_page'] ) );
 
-        $wc_statuses = wc_get_order_statuses();
+        $wc_statuses = FotoZlecenia_Lista::statusy_filtra( function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : array() ); // 2.14.2: bez Woo — stany galerii.
         // Meta wszystkich zamówień strony JEDNYM zapytaniem (koniec z N+1 per wiersz).
         $metas = $this->fetch_page_meta( $orders );
         // #3: klastry dubli (mail/nazwisko) — tylko dla zarządzających.
@@ -1686,6 +1686,9 @@ class FotoZlecenia_Orders_Dashboard {
      * @return array{0: WC_Order[], 1: int, 2: int|null, 3: int|null} zamówienia, liczba wszystkich, górna, dolna
      */
     private function pobierz_strone( $f, $is_worker ) {
+        if ( ! function_exists( 'wc_get_orders' ) ) {
+            return array( array(), 0, null, null ); // 2.14.2: bez Woo same galerie i archiwum, okno dat bez granic.
+        }
         $n    = (int) $f['per_page'];
         $p    = (int) $f['paged'];
         $args = $this->build_query( $f, $is_worker );

@@ -268,9 +268,14 @@ class FotoZlecenia_Plugin {
      * Powiadomienie o braku WooCommerce
      */
     public function woocommerce_missing_notice() {
+        // 2.14.2: bez Woo wystarczą zamówienia z galerii FotoWyboru (np. wkadrze.eu na Fluent Carcie). Sprawdzane przy
+        // wyświetlaniu, nie na `plugins_loaded` — wtedy kontrakt FotoWyboru jest już na pewno wczytany.
+        if ( FotoZlecenia_Galerie::dostepne() ) {
+            return;
+        }
         ?>
         <div class="notice notice-error">
-            <p><?php _e( 'FotoZlecenia wymaga aktywnej wtyczki WooCommerce.', 'fotozlecenia' ); ?></p>
+            <p><?php _e( 'FotoZlecenia potrzebują WooCommerce albo FotoWyboru (zamówienia z galerii) — żadna z tych wtyczek nie jest włączona.', 'fotozlecenia' ); ?></p>
         </div>
         <?php
     }
