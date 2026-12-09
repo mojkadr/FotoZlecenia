@@ -81,23 +81,27 @@ class FotoZlecenia_Accounting_Table_Generator {
             'return'         => 'objects',
         );
 
-        // Pobierz zamówienia
-        $orders = wc_get_orders( $args );
-        $orders_data = array();
+        return $this->wiersze( (array) wc_get_orders( $args ) );
+    }
 
+    /**
+     * Wiersze raportu z zamówień sklepu. 2.15.0: zamówienie prywatne (rodzina, znajomi — rodzaj w metadanych
+     * `_fz_rodzaj`) nie jest przychodem, więc nie trafia ani do raportu księgowego, ani do „Przychodu” w aplikacji.
+     *
+     * @param array $orders zamówienia WooCommerce (puste pozycje są pomijane)
+     * @return array
+     */
+    public function wiersze( array $orders ) {
+        $orders_data = array();
         foreach ( $orders as $order ) {
-            if ( ! $order ) {
+            if ( ! $order || FotoZlecenia_Zamowienie_Reczne::poza_raportem( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META ) ) ) {
                 continue;
             }
-
-            // Pobierz dane zamówienia
             $order_data = $this->extract_order_data( $order );
-
             if ( $order_data ) {
                 $orders_data[] = $order_data;
             }
         }
-
         return $orders_data;
     }
 

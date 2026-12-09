@@ -42,13 +42,48 @@ t_assert( 'nic nie przeszło i nic nie odmówiło → „Nic nie usunięto.”',
 /* --- czas i okno strony */
 t_assert( 'czas z bazy FotoWyboru = GMT', FotoZlecenia_Lista::ts( '2026-11-24 10:00:00' ), gmmktime( 10, 0, 0, 11, 24, 2026 ) );
 t_assert( 'error: nieczytelna data → 0 (na koniec listy, nie wywraca strony)', FotoZlecenia_Lista::ts( 'jutro rano?' ), 0 );
-// Sklep: 5 zamówień o czasach 50, 40, 30, 20, 10; 2 na stronę → strony [50,40] [30,20] [10].
-$okna = array( array( null, 40 ), array( 40, 20 ), array( 20, null ) );
-$na_stronie = static function ( int $ts ) use ( $okna ): array {
-	return array_keys( array_filter( $okna, static fn ( array $o ): bool => FotoZlecenia_Lista::w_oknie( $ts, $o[0], $o[1] ) ) );
+
+/* --- 2.15.0: stronicowanie wspólnej listy — „/strona” liczy wszystkie wiersze, nie tylko zamówienia sklepu */
+// Sklep: czasy 50, 40, 30, 20, 10. Spoza sklepu (galerie, archiwum): 99, 40, 35, 20, 15, 1. Remis dat: sklep pierwszy.
+$fz_woo     = array( 50, 40, 30, 20, 10 );
+$fz_gal     = array( 99, 40, 35, 20, 15, 1 );
+$fz_cala    = array( 'G99', 'W50', 'W40', 'G40', 'G35', 'W30', 'W20', 'G20', 'G15', 'W10', 'G1' );
+$fz_wolania = 0;
+$fz_woo_od  = static function ( int $ts ) use ( $fz_woo, &$fz_wolania ): int {
+	++$fz_wolania;
+	return count( array_filter( $fz_woo, static fn ( int $w ): bool => $w >= $ts ) );
 };
-t_assert( 'okno: każde zamówienie z galerii na dokładnie jednej stronie (nowsze od wszystkich, równe granicy, między, starsze od wszystkich)', array_map( $na_stronie, array( 99, 40, 35, 20, 15, 1 ) ), array( array( 0 ), array( 0 ), array( 1 ), array( 1 ), array( 2 ), array( 2 ) ) );
-t_assert( 'okno: sklep bez zamówień w zakresie (jedna strona, bez granic) → wszystkie z galerii', FotoZlecenia_Lista::w_oknie( 5, null, null ), true );
+$fz_strona = static function ( int $p, int $n, array $woo, array $gal ) use ( $fz_woo_od ): array {
+	$od  = FotoZlecenia_Lista::podzial( ( $p - 1 ) * $n, $gal, count( $woo ), $fz_woo_od );
+	$w   = array_slice( $woo, $od['woo'], $n );
+	$g   = array_slice( $gal, $od['osobne'], $n );
+	$ile = FotoZlecenia_Lista::na_stronie( $w, $g, $n );
+	$wiersze = FotoZlecenia_Lista::wplec(
+		array_map( static fn ( int $t ): array => array( 'ts' => $t, 'dane' => 'W' . $t ), array_slice( $w, 0, $ile['woo'] ) ),
+		array_map( static fn ( int $t ): array => array( 'id' => 'G' . $t, 'utworzone' => gmdate( 'Y-m-d H:i:s', $t ) ), array_slice( $g, 0, $ile['osobne'] ) )
+	);
+	return array_map( static fn ( array $r ): string => 'woo' === $r['typ'] ? $r['dane'] : $r['dane']['id'], $wiersze );
+};
+t_assert( 'strona 1 po 4: cztery najnowsze wiersze wspólnej listy (zamówienia spoza sklepu wliczone w „/strona”)', $fz_strona( 1, 4, $fz_woo, $fz_gal ), array( 'G99', 'W50', 'W40', 'G40' ) );
+t_assert( 'pierwsza strona nie pyta sklepu o liczby (zero dodatkowych zapytań)', $fz_wolania, 0 );
+$fz_strony = static function ( int $n ) use ( $fz_strona, $fz_woo, $fz_gal ): array {
+	$out = array();
+	for ( $p = 1; $p <= (int) ceil( 11 / $n ); $p++ ) {
+		$out[] = $fz_strona( $p, $n, $fz_woo, $fz_gal );
+	}
+	return $out;
+};
+foreach ( array( 1, 2, 3, 4, 5, 11, 30 ) as $fz_n ) {
+	$fz_wynik = $fz_strony( $fz_n );
+	t_assert( "po {$fz_n} na stronę: każde zamówienie na dokładnie jednej stronie, w kolejności dat, strony pełne poza ostatnią", array( array_merge( ...$fz_wynik ), max( array_map( 'count', $fz_wynik ) ) <= $fz_n, array_map( 'count', array_slice( $fz_wynik, 0, -1 ) ) === array_fill( 0, count( $fz_wynik ) - 1, $fz_n ) ), array( $fz_cala, true, true ) );
+}
+$fz_wolania = 0;
+t_assert( 'sklep bez zamówień (albo strona bez WooCommerce): druga strona to kolejne zamówienia spoza sklepu, bez pytań do sklepu', array( $fz_strona( 2, 4, array(), $fz_gal ), $fz_wolania ), array( array( 'G15', 'G1' ), 0 ) );
+t_assert( 'same zamówienia sklepu: druga strona po 2 to trzecie i czwarte', $fz_strona( 2, 2, $fz_woo, array() ), array( 'W30', 'W20' ) );
+t_assert( 'error: strona za końcem listy → pusta, bez błędu', array( $fz_strona( 9, 4, $fz_woo, $fz_gal ), FotoZlecenia_Lista::podzial( 400, $fz_gal, 5, $fz_woo_od ) ), array( array(), array( 'woo' => 5, 'osobne' => 6 ) ) );
+t_assert( 'kolejność zamówień spoza sklepu: od najnowszych (galerie i archiwum razem)', array_column( FotoZlecenia_Lista::posortuj( array( array( 'id' => 1, 'utworzone' => '2026-11-01 08:00:00' ), array( 'id' => 2, 'utworzone' => '2026-12-02 08:00:00' ), array( 'id' => 3, 'utworzone' => '2026-11-15 08:00:00' ) ) ), 'id' ), array( 2, 3, 1 ) );
+t_assert( 'zakres sklepu „nie starsze niż”: bez filtra dat, z „Od”, z „Do”, z obiema datami', array( FotoZlecenia_Lista::zakres_od( null, 5 ), FotoZlecenia_Lista::zakres_od( '>=10', 5 ), FotoZlecenia_Lista::zakres_od( '>=10', 20 ), FotoZlecenia_Lista::zakres_od( '<=10', 5 ), FotoZlecenia_Lista::zakres_od( '3...10', 5 ), FotoZlecenia_Lista::zakres_od( '3...10', 1 ) ), array( '>=5', '>=10', '>=20', '5...10', '5...10', '3...10' ) );
+t_assert( 'error: „nie starsze niż” poza filtrem dat → pusty zakres (false), sklep nie jest pytany', array( FotoZlecenia_Lista::zakres_od( '<=10', 20 ), FotoZlecenia_Lista::zakres_od( '3...10', 11 ) ), array( false, false ) );
 
 /* --- wplatanie po dacie */
 $woo = array( array( 'ts' => FotoZlecenia_Lista::ts( '2026-11-24 12:00:00' ), 'dane' => 'W1' ), array( 'ts' => FotoZlecenia_Lista::ts( '2026-11-24 08:00:00' ), 'dane' => 'W2' ) );

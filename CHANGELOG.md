@@ -1,5 +1,37 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.15.0] — 2026-12-09 — zamówienie prywatne, zamówienie plików RAW, lista ze stronami
+
+### Added
+- **„Dodaj zamówienie” ma trzy rodzaje:**
+  - *zwykłe* — odbitki z kwotą, jak dotąd;
+  - *prywatne* (rodzina, znajomi) — klient i kontakt, bez kwoty (pole kwoty znika, suma zawsze 0 zł). Nie wchodzi
+    do raportu księgowego ani do przychodu. Poza tym zwykłe zamówienie: da się je dodać do folderu z wydrukami
+    i zmieniać mu status;
+  - *pliki RAW* — wybór plików z folderu RAW-ów na NAS-ie (także „Dodaj wszystkie z folderu”), adres e-mail
+    wymagany. Wydanie robi FotoDostęp 0.3.6: folder zamówienia w folderze klientów, link i mail do klienta —
+    od razu po dodaniu (pole „Wyślij klientowi link od razu”) albo później przyciskiem 🔓 na liście.
+    Do zamówienia trafia dokładnie wskazany plik, a nie plik o tej samej nazwie z magazynu (JPG).
+- Ustawienia → QNAP: **„Folder plików RAW”**. Bez niego albo bez FotoDostępu 0.3.6 rodzaj „pliki RAW” jest
+  wyszarzony z podanym powodem.
+- Lista: znaczek „prywatne” albo „RAW” obok „✍ spoza sklepu”.
+
+### Changed
+- **Lista zamówień bez dat pokazuje wszystkie zamówienia od najnowszych** (do 2.14.2 domyślnie bieżący miesiąc —
+  starszych nie było widać, dopóki nie wpisało się dat).
+- **Strony liczone po wszystkich wierszach razem:** zamówienia sklepu, zamówienia z galerii i archiwum starego
+  sklepu. „/strona” ustala, ile wierszy jest na stronie, a pod listą są numery stron. Wcześniej strony liczyły same
+  zamówienia sklepu, a pozostałe dochodziły ponad limit — przy małej liczbie zamówień sklepu lista wyglądała tak samo
+  niezależnie od wpisanej liczby i nie miała kolejnych stron. Pierwsza strona nie kosztuje dodatkowych zapytań.
+- Archiwum na liście czytane lekko (bez pozycji); pełne wiersze tylko dla zamówień z bieżącej strony.
+- Okno zamówienia spoza sklepu i jego zapis wyszły z klasy listy do osobnych plików
+  (`class-fz-zamowienie-reczne.php`, `…-panel.php`, `…-widok.php`).
+
+### Uwagi
+- Zamówienia spoza sklepu wymagają WooCommerce (na stronie bez sklepu przycisku nie ma).
+- Kontrakt z FotoDostępem: ukryte pole pozycji `_fotodostep_plik` (pełna ścieżka pliku) i filtr
+  `fotodostep_woo_file_roots` (FotoZlecenia dopisują folder RAW-ów do folderów, z których wolno wydawać).
+
 ## [2.14.2] — 2026-12-07 — działa bez WooCommerce (same galerie FotoWyboru)
 
 ### Fixed

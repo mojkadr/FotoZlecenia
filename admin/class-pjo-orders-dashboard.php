@@ -42,201 +42,6 @@ class FotoZlecenia_Orders_Dashboard {
         add_action( 'wp_ajax_fotozlecenia_build_append', array( $this, 'ajax_build_append' ) );
         add_action( 'wp_ajax_fotozlecenia_link_pack_group', array( $this, 'ajax_link_pack_group' ) );
         add_action( 'wp_ajax_fotozlecenia_unlink_pack_group', array( $this, 'ajax_unlink_pack_group' ) );
-        add_action( 'wp_ajax_fotozlecenia_regrant_access', array( $this, 'ajax_regrant_access' ) );
-        add_action( 'wp_ajax_fotozlecenia_add_manual_order', array( $this, 'ajax_add_manual_order' ) );
-        add_action( 'wp_ajax_fotozlecenia_manual_browse', array( $this, 'ajax_manual_browse' ) );
-    }
-
-    /**
-     * Przeglądarka magazynu zdjęć (QNAP) dla modala zamówienia spoza sklepu.
-     * Zwraca foldery + pliki-obrazy wskazanej ścieżki. Ścieżka jest PRZYCINANA
-     * do magazynu źródłowego (source_root) — nie da się wyjść wyżej po NAS-ie.
-     */
-    public function ajax_manual_browse() {
-        if ( ! current_user_can( 'fotozlecenia_manage_orders' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Brak uprawnień.', 'fotozlecenia' ) ) );
-        }
-        check_ajax_referer( 'fotozlecenia_dashboard', 'nonce' );
-
-        $root = FotoZlecenia_Folder_Builder::source_root();
-        $path = sanitize_text_field( wp_unslash( $_POST['path'] ?? '' ) );
-        $path = '/' . trim( $path, '/' );
-        // Bez wychodzenia poza magazyn: '..' i ścieżki spoza roota → root.
-        if ( strpos( $path, '..' ) !== false || ( $path !== $root && strpos( $path, $root . '/' ) !== 0 ) ) {
-            $path = $root;
-        }
-
-        $qnap = new FotoZlecenia_QNAP_Client();
-        if ( ! $qnap->is_configured() ) {
-            wp_send_json_error( array( 'message' => __( 'QNAP nie jest skonfigurowany (Ustawienia → QNAP).', 'fotozlecenia' ) ) );
-        }
-        if ( ! $qnap->login() ) {
-            wp_send_json_error( array( 'message' => __( 'Logowanie do QNAP: ', 'fotozlecenia' ) . $qnap->last_error ) );
-        }
-        $items = $qnap->get_list( $path );
-        $qnap->logout();
-        if ( $items === false ) {
-            wp_send_json_error( array( 'message' => $qnap->last_error ?: __( 'Nie można wylistować ścieżki.', 'fotozlecenia' ) ) );
-        }
-
-        $image_ext = array( 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'heic', 'avif', 'bmp' );
-        $folders = array();
-        $files = array();
-        foreach ( (array) $items as $it ) {
-            $name = $it['filename'] ?? '';
-            if ( $name === '' || $name === '.' || $name === '..' ) {
-                continue;
-            }
-            if ( ! empty( $it['isfolder'] ) ) {
-                $folders[] = $name;
-            } else {
-                $ext = strtolower( FotoZlecenia_QNAP_Client::get_ext( $name ) );
-                if ( in_array( $ext, $image_ext, true ) ) {
-                    $files[] = $name;
-                }
-            }
-        }
-        sort( $folders );
-        sort( $files );
-        wp_send_json_success( array(
-            'root'    => $root,
-            'path'    => $path,
-            'folders' => $folders,
-            'files'   => $files,
-        ) );
-    }
-
-    /** ============ ZAMÓWIENIA SPOZA SKLEPU (ręczne) ============ */
-
-    /**
-     * Dodaj zamówienie spoza WooCommerce (telefon / mail / osobiście) — żeby przy
-     * pakowaniu nic nie zginęło. Tworzy PRAWDZIWE zamówienie WC (created_via=pjo-manual),
-     * więc działa z całą resztą dashboardu: statusy, grupy pakowania, filtry, raporty.
-     */
-    public function ajax_add_manual_order() {
-        if ( ! current_user_can( 'fotozlecenia_manage_orders' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Brak uprawnień.', 'fotozlecenia' ) ) );
-        }
-        check_ajax_referer( 'fotozlecenia_dashboard', 'nonce' );
-        if ( ! function_exists( 'wc_create_order' ) ) {
-            wp_send_json_error( array( 'message' => __( 'WooCommerce nieaktywne.', 'fotozlecenia' ) ) );
-        }
-
-        $name   = sanitize_text_field( wp_unslash( $_POST['client_name'] ?? '' ) );
-        $email  = sanitize_email( wp_unslash( $_POST['client_email'] ?? '' ) );
-        $phone  = sanitize_text_field( wp_unslash( $_POST['client_phone'] ?? '' ) );
-        $amount = (float) str_replace( ',', '.', sanitize_text_field( wp_unslash( $_POST['amount'] ?? '0' ) ) );
-        $items_in = json_decode( wp_unslash( $_POST['items'] ?? '[]' ), true );
-        $note   = sanitize_textarea_field( wp_unslash( $_POST['note'] ?? '' ) );
-
-        if ( $name === '' ) {
-            wp_send_json_error( array( 'message' => __( 'Podaj imię i nazwisko klienta.', 'fotozlecenia' ) ) );
-        }
-        if ( $amount < 0 || $amount > 1000000 ) {
-            wp_send_json_error( array( 'message' => __( 'Nieprawidłowa kwota.', 'fotozlecenia' ) ) );
-        }
-
-        $order = wc_create_order( array(
-            'status'      => 'processing',
-            'created_via' => 'pjo-manual',
-        ) );
-        if ( is_wp_error( $order ) ) {
-            wp_send_json_error( array( 'message' => $order->get_error_message() ) );
-        }
-
-        // Imię/nazwisko: ostatnie słowo = nazwisko, reszta = imię.
-        $parts = preg_split( '/\s+/u', $name );
-        $last  = count( $parts ) > 1 ? array_pop( $parts ) : '';
-        $order->set_billing_first_name( implode( ' ', $parts ) );
-        $order->set_billing_last_name( $last );
-        if ( $email !== '' ) {
-            $order->set_billing_email( $email );
-        }
-        if ( $phone !== '' ) {
-            $order->set_billing_phone( $phone );
-        }
-        if ( $note !== '' ) {
-            $order->set_customer_note( $note );
-        }
-
-        // Pozycje: zdjęcia wybrane z magazynu QNAP (plik + format + ilość).
-        // Meta w konwencji WAPF ze sklepu → Folder Builder dopasuje plik źródłowy
-        // po nazwie (bez rozszerzenia) i policzy ilość jak przy zamówieniach WWW.
-        $added_items = 0;
-        $known_formats = FotoZlecenia_Folder_Builder::known_formats();
-        foreach ( (array) $items_in as $in ) {
-            if ( ! is_array( $in ) ) {
-                continue;
-            }
-            $file   = sanitize_text_field( $in['file'] ?? '' );
-            $format = sanitize_text_field( $in['format'] ?? '' );
-            $qty    = max( 1, min( 999, absint( $in['qty'] ?? 1 ) ) );
-            if ( $file === '' || ! in_array( $format, $known_formats, true ) ) {
-                continue;
-            }
-            $item = new WC_Order_Item_Product();
-            $item->set_name( FotoZlecenia_QNAP_Client::strip_ext( $file ) );
-            $item->set_quantity( $qty );
-            // Celowo NIE przez __() — to odpowiednik etykiet pól WAPF w sklepie (dane, nie UI).
-            $item->add_meta_data( 'Wydruk odbitki', $format );
-            if ( $qty > 1 ) {
-                $item->add_meta_data( 'Ilość dodatkowych odbitek ' . $format, (string) ( $qty - 1 ) );
-            }
-            $order->add_item( $item );
-            $added_items++;
-        }
-
-        $order->set_total( $amount );
-        $order->update_meta_data( '_pjo_manual_order', 'yes' );
-        $order->save();
-        $order->add_order_note( sprintf(
-            /* translators: %s = login użytkownika */
-            __( '[PJO] Zamówienie spoza sklepu dodane ręcznie przez %s.', 'fotozlecenia' ),
-            wp_get_current_user()->user_login
-        ) );
-
-        // Cache uwag + heurystyka FV do fotozlecenia_order_meta (ten sam mechanizm co dla zamówień WC).
-        if ( class_exists( 'FotoZlecenia_Plugin' ) ) {
-            FotoZlecenia_Plugin::get_instance()->sync_order_meta( $order->get_id() );
-        }
-
-        wp_send_json_success( array(
-            'order_id' => $order->get_id(),
-            'items'    => $added_items,
-            'message'  => sprintf( __( 'Dodano zamówienie #%d.', 'fotozlecenia' ), $order->get_id() ),
-        ) );
-    }
-
-    /** ============ RE-GRANT DOSTĘPU (Photo Access) ============ */
-
-    /**
-     * Szybkie "wymuś ponowne przyznanie dostępu" z poziomu dashboardu.
-     * Odpala TEN SAM hook co akcja w ekranie zamówienia WC (Access-to-photos, alpha16) —
-     * zero duplikacji logiki: jeśli wtyczka Photo Access aktywna, robi dokładnie to samo
-     * (kasuje guard idempotency + ADA_Access_Processor::process → ponowny link do klienta).
-     */
-    public function ajax_regrant_access() {
-        if ( ! current_user_can( 'fotozlecenia_manage_orders' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Brak uprawnień.', 'fotozlecenia' ) ) );
-        }
-        check_ajax_referer( 'fotozlecenia_dashboard', 'nonce' );
-        $order_id = absint( $_POST['order_id'] ?? 0 );
-        if ( ! $order_id ) {
-            wp_send_json_error( array( 'message' => 'Bad request' ) );
-        }
-        $order = wc_get_order( $order_id );
-        if ( ! $order ) {
-            wp_send_json_error( array( 'message' => __( 'Nie znaleziono zamówienia.', 'fotozlecenia' ) ) );
-        }
-        if ( ! has_action( 'woocommerce_order_action_ada_force_reprocess' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Wtyczka Photo Access (re-grant) nie jest aktywna na tym WP.', 'fotozlecenia' ) ) );
-        }
-        @set_time_limit( 0 );
-        ignore_user_abort( true );
-        do_action( 'woocommerce_order_action_ada_force_reprocess', $order );
-        wp_send_json_success( array(
-            'message' => sprintf( __( 'Photo Access: ponowne przyznanie dostępu odpalone dla #%d.', 'fotozlecenia' ), $order_id ),
-        ) );
     }
 
     /** ============ GRUPY PAKOWANIA (#3) ============ */
@@ -609,10 +414,11 @@ class FotoZlecenia_Orders_Dashboard {
         }
         $is_worker = FotoZlecenia_Roles::current_user_is_worker_only();
 
-        // Filtry z $_GET
+        // Filtry z $_GET. 2.15.0: bez dat = wszystkie zamówienia od najnowszych (do 2.14.2 domyślnie bieżący miesiąc —
+        // starsze zamówienia znikały z listy bez śladu, a stron nie było).
         $f = array(
-            'date_from'         => sanitize_text_field( $_GET['date_from'] ?? date( 'Y-m-01' ) ),
-            'date_to'           => sanitize_text_field( $_GET['date_to'] ?? date( 'Y-m-d' ) ),
+            'date_from'         => sanitize_text_field( $_GET['date_from'] ?? '' ),
+            'date_to'           => sanitize_text_field( $_GET['date_to'] ?? '' ),
             'status'            => sanitize_text_field( $_GET['status'] ?? '' ),
             'wants_invoice'     => sanitize_text_field( $_GET['wants_invoice'] ?? '' ),
             'search'            => sanitize_text_field( $_GET['search'] ?? '' ),
@@ -620,9 +426,14 @@ class FotoZlecenia_Orders_Dashboard {
             'paged'             => max( 1, absint( $_GET['paged'] ?? 1 ) ),
         );
 
-        // v1.9.0: strona i liczba wszystkich wyników jednym zapytaniem (paginate). 2.4.0: plus granice dat strony dla
-        // zamówień z galerii (ostatnie zamówienie sklepu poprzedniej strony i tej strony).
-        list( $orders, $total, $gorna, $dolna ) = $this->pobierz_strone( $f, $is_worker );
+        // 2.4.0: zamówienia z galerii FotoWyboru na tej samej liście — z kasy Woo jako oznaczenie wiersza sklepu,
+        // pozostałe i stare zamówienia z archiwum (2.6.0) po dacie między zamówieniami sklepu.
+        $galerie  = FotoZlecenia_Lista_Galerie::dla_listy( $f );
+        $archiwum = FotoZlecenia_Lista_Archiwum::dla_listy( $f );
+        // 2.15.0: strony liczą wszystkie wiersze razem („/strona” = liczba wierszy na ekranie, nie zamówień sklepu).
+        $strona      = FotoZlecenia_Lista_Strona::pobierz( $f, FotoZlecenia_Lista::posortuj( array_merge( $galerie['osobne'], $archiwum ) ) );
+        $orders      = $strona['orders'];
+        $total       = $strona['razem'];
         $total_pages = max( 1, (int) ceil( $total / $f['per_page'] ) );
 
         $wc_statuses = FotoZlecenia_Lista::statusy_filtra( function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : array() ); // 2.14.2: bez Woo — stany galerii.
@@ -632,22 +443,14 @@ class FotoZlecenia_Orders_Dashboard {
         $clusters = ( ! $is_worker && class_exists( 'FotoZlecenia_Duplicates' ) ) ? FotoZlecenia_Duplicates::get_clusters() : array();
         // #3: ułóż duble i grupy pakowania obok siebie (ułatwia pakowanie).
         $orders = $this->cluster_adjacent_orders( $orders, $clusters, $metas );
-        // 2.4.0: zamówienia z galerii FotoWyboru na tej samej liście — z kasy Woo jako oznaczenie wiersza sklepu,
-        // pozostałe wplecione po dacie w okno tej strony.
-        $galerie = FotoZlecenia_Lista_Galerie::dla_listy( $f );
-        // 2.6.0: stare zamówienia z archiwum wchodzą tak samo jak zamówienia z galerii (po dacie, w okno strony).
-        $archiwum = FotoZlecenia_Lista_Archiwum::dla_listy( $f );
-        $osobne   = array_values( array_filter( array_merge( $galerie['osobne'], $archiwum ), function ( $z ) use ( $gorna, $dolna ) {
-            return FotoZlecenia_Lista::w_oknie( FotoZlecenia_Lista::ts( $z['utworzone'] ), $gorna, $dolna );
-        } ) );
         $wiersze = FotoZlecenia_Lista::wplec( array_map( function ( $o ) {
-            return array( 'ts' => self::ts_zamowienia( $o ), 'dane' => $o );
-        }, $orders ), $osobne );
+            return array( 'ts' => FotoZlecenia_Lista_Strona::ts_zamowienia( $o ), 'dane' => $o );
+        }, $orders ), FotoZlecenia_Lista_Archiwum::pelne( $strona['osobne'] ) );
         $zbudowane = FotoZlecenia_Galerie_Druk::zbudowane();
         ?>
         <div class="wrap pjo-dashboard">
             <h1><?php _e( 'Zamówienia', 'fotozlecenia' ); ?>
-                <span class="title-count"><?php echo number_format_i18n( $total + count( $galerie['osobne'] ) + count( $archiwum ) ); ?></span>
+                <span class="title-count" data-fz-razem><?php echo number_format_i18n( $total ); ?></span>
             </h1>
             <?php FotoZlecenia_FotoPanel::zakladki(); ?>
             <?php FotoZlecenia_Lista_Galerie::render_komunikat(); ?>
@@ -694,41 +497,7 @@ class FotoZlecenia_Orders_Dashboard {
             </form>
 
             <?php if ( ! $is_worker ) : ?>
-            <div style="margin:8px 0;">
-                <button type="button" class="button" id="pjo-add-manual">➕ <?php _e( 'Dodaj zamówienie spoza sklepu', 'fotozlecenia' ); ?></button>
-                <span class="description" style="font-size:11px;margin-left:6px;"><?php _e( 'Telefon / mail / osobiście — trafia na listę jak każde inne, żeby nie zginęło przy pakowaniu.', 'fotozlecenia' ); ?></span>
-            </div>
-            <div id="pjo-manual-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100001;align-items:center;justify-content:center;">
-                <div style="background:#fff;border-radius:6px;padding:20px 24px;width:620px;max-width:94vw;max-height:92vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.35);">
-                    <h2 style="margin:0 0 12px;">➕ <?php _e( 'Zamówienie spoza sklepu', 'fotozlecenia' ); ?></h2>
-                    <p style="margin:4px 0;"><label><strong><?php _e( 'Imię i nazwisko *', 'fotozlecenia' ); ?></strong><br>
-                        <input type="text" id="pjo-m-name" style="width:100%;"></label></p>
-                    <div style="display:flex;gap:10px;">
-                        <p style="margin:4px 0;flex:1;"><label><?php _e( 'Email', 'fotozlecenia' ); ?><br>
-                            <input type="email" id="pjo-m-email" style="width:100%;"></label></p>
-                        <p style="margin:4px 0;flex:1;"><label><?php _e( 'Telefon', 'fotozlecenia' ); ?><br>
-                            <input type="text" id="pjo-m-phone" style="width:100%;"></label></p>
-                        <p style="margin:4px 0;"><label><?php _e( 'Kwota (zł)', 'fotozlecenia' ); ?><br>
-                            <input type="text" id="pjo-m-amount" placeholder="0" style="width:90px;"></label></p>
-                    </div>
-                    <div style="margin:8px 0 4px;">
-                        <strong><?php _e( 'Zdjęcia z magazynu (QNAP)', 'fotozlecenia' ); ?></strong>
-                        <span class="description" style="font-size:11px;"><?php _e( '— wejdź w folder sesji i dodaj zdjęcia; format+ilość ustawisz niżej.', 'fotozlecenia' ); ?></span>
-                        <div style="border:1px solid #c3c4c7;border-radius:4px;margin-top:4px;">
-                            <div id="pjo-m-crumb" style="padding:6px 10px;background:#f6f7f7;font-size:12px;border-bottom:1px solid #e0e0e0;"></div>
-                            <div id="pjo-m-list" style="max-height:200px;overflow:auto;padding:4px 10px;font-size:12px;line-height:1.9;">⏳…</div>
-                        </div>
-                        <div id="pjo-m-selected" style="margin-top:8px;"></div>
-                    </div>
-                    <p style="margin:4px 0;"><label><?php _e( 'Uwagi', 'fotozlecenia' ); ?><br>
-                        <textarea id="pjo-m-note" rows="2" style="width:100%;"></textarea></label></p>
-                    <p style="margin:14px 0 0;display:flex;gap:10px;align-items:center;">
-                        <button type="button" class="button button-primary" id="pjo-m-save"><?php _e( 'Dodaj zamówienie', 'fotozlecenia' ); ?></button>
-                        <button type="button" class="button" id="pjo-m-cancel"><?php _e( 'Anuluj', 'fotozlecenia' ); ?></button>
-                        <span id="pjo-m-result" style="font-size:12px;"></span>
-                    </p>
-                </div>
-            </div>
+            <?php FotoZlecenia_Zamowienie_Reczne_Widok::okno(); // 2.15.0: rodzaje — zwykłe, prywatne, pliki RAW. ?>
             <?php $recent_batches = class_exists( 'FotoZlecenia_Print_Batch' ) ? FotoZlecenia_Print_Batch::recent( 25 ) : array(); ?>
             <div id="pjo-pack-bar" style="display:none;background:#fff;border:1px solid #c3c4c7;padding:8px 12px;margin:10px 0;border-radius:4px;line-height:2;">
                 <strong><?php _e( 'Zaznaczone:', 'fotozlecenia' ); ?> <span id="pjo-pack-count">0</span></strong>
@@ -808,6 +577,7 @@ class FotoZlecenia_Orders_Dashboard {
         <?php
         if ( ! $is_worker ) {
             FotoZlecenia_Wiadomosci_Panel::skrypt(); // 2.7.0: wiadomości do klienta w rozwiniętym wierszu.
+            FotoZlecenia_Zamowienie_Reczne_Widok::skrypt(); // 2.15.0: okno zamówienia spoza sklepu.
         }
         ?>
 
@@ -855,6 +625,8 @@ class FotoZlecenia_Orders_Dashboard {
         .pjo-pack-badge { background:#2271b1; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; cursor:pointer; margin-left:4px; white-space:nowrap; }
         .pjo-batch-badge { background:#5a3e8e; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; white-space:nowrap; }
         .pjo-manual-badge { background:#0e7490; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; cursor:help; margin-left:4px; white-space:nowrap; }
+        .pjo-manual-badge.pjo-rodzaj-prywatne { background:#6d28d9; }
+        .pjo-manual-badge.pjo-rodzaj-raw { background:#1f2937; }
         .pjo-galeria-badge { background:#7c3aed; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; margin-left:4px; white-space:nowrap; }
         .pjo-line-item .pjo-thumbs { display:flex; flex-wrap:wrap; gap:4px; max-width:60%; }
         .pjo-thumb-brak { display:inline-flex; width:60px; height:60px; align-items:center; justify-content:center; background:#f0f0f1; color:#8c8f94; border:1px dashed #c3c4c7; border-radius:3px; font-weight:600; cursor:help; }
@@ -1257,137 +1029,11 @@ class FotoZlecenia_Orders_Dashboard {
                 loadBuildPreview(orderId, row.querySelector('.pjo-build-content'), true);
             });
 
-            // ===== Zamówienie spoza sklepu (modal + przeglądarka magazynu QNAP) =====
-            var mModal = document.getElementById('pjo-manual-modal');
-            var mBtn = document.getElementById('pjo-add-manual');
-            if (mBtn && mModal) {
-                var mSave = document.getElementById('pjo-m-save');
-                var mRes = document.getElementById('pjo-m-result');
-                var mCrumb = document.getElementById('pjo-m-crumb');
-                var mList = document.getElementById('pjo-m-list');
-                var mSelBox = document.getElementById('pjo-m-selected');
-                var mFormats = <?php echo wp_json_encode( array_values( FotoZlecenia_Folder_Builder::known_formats() ) ); ?>;
-                var mRoot = '', mPath = '', mLoaded = false;
-                var mSel = []; // [{file, dir, format, qty}]
-
-                function renderCrumb() {
-                    var html = '<a href="#" data-path="' + esc(mRoot) + '">🏠 Magazyn</a>';
-                    if (mPath.length > mRoot.length) {
-                        var rel = mPath.substring(mRoot.length + 1).split('/');
-                        var acc = mRoot;
-                        rel.forEach(function(seg) {
-                            acc += '/' + seg;
-                            html += ' / <a href="#" data-path="' + esc(acc) + '">' + esc(seg) + '</a>';
-                        });
-                    }
-                    mCrumb.innerHTML = html;
-                }
-                function browse(path) {
-                    mList.innerHTML = '⏳ Listuję…';
-                    var fd = new FormData();
-                    fd.append('action', 'fotozlecenia_manual_browse');
-                    fd.append('nonce', nonce);
-                    fd.append('path', path || '');
-                    fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                        .then(function(r){ return r.json(); })
-                        .then(function(j) {
-                            if (!j.success) { mList.innerHTML = '<span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
-                            mRoot = j.data.root; mPath = j.data.path;
-                            renderCrumb();
-                            var html = '';
-                            (j.data.folders || []).forEach(function(f) {
-                                html += '<div><a href="#" class="pjo-m-dir" data-path="' + esc(mPath + '/' + f) + '">📁 ' + esc(f) + '</a></div>';
-                            });
-                            (j.data.files || []).forEach(function(f) {
-                                html += '<div>🖼 ' + esc(f) + ' <button type="button" class="button button-small pjo-m-add" data-file="' + esc(f) + '" style="margin-left:6px;padding:0 6px;">➕ Dodaj</button></div>';
-                            });
-                            if (!html) html = '<em>Pusty folder (brak podfolderów i zdjęć).</em>';
-                            mList.innerHTML = html;
-                        })
-                        .catch(function(e){ mList.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
-                }
-                mCrumb.addEventListener('click', function(e) {
-                    var a = e.target.closest ? e.target.closest('a[data-path]') : null;
-                    if (!a) return;
-                    e.preventDefault();
-                    browse(a.getAttribute('data-path'));
-                });
-                mList.addEventListener('click', function(e) {
-                    var dir = e.target.closest ? e.target.closest('.pjo-m-dir') : null;
-                    if (dir) { e.preventDefault(); browse(dir.getAttribute('data-path')); return; }
-                    var add = e.target.closest ? e.target.closest('.pjo-m-add') : null;
-                    if (add) {
-                        mSel.push({ file: add.getAttribute('data-file'), dir: mPath, format: mFormats[0] || '15x23', qty: 1 });
-                        renderSel();
-                    }
-                });
-                function renderSel() {
-                    if (!mSel.length) { mSelBox.innerHTML = ''; return; }
-                    var html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
-                    html += '<tr><th style="text-align:left;padding:2px 4px;">Zdjęcie (' + mSel.length + ')</th><th style="text-align:left;padding:2px 4px;width:110px;">Format</th><th style="text-align:left;padding:2px 4px;width:70px;">Ilość</th><th style="width:30px;"></th></tr>';
-                    mSel.forEach(function(s, i) {
-                        html += '<tr style="border-top:1px solid #eee;">';
-                        html += '<td style="padding:2px 4px;" title="' + esc(s.dir) + '">🖼 ' + esc(s.file) + '</td>';
-                        html += '<td style="padding:2px 4px;"><select class="pjo-m-fmt" data-i="' + i + '">';
-                        mFormats.forEach(function(f) { html += '<option value="' + esc(f) + '"' + (f === s.format ? ' selected' : '') + '>' + esc(f) + '</option>'; });
-                        html += '</select></td>';
-                        html += '<td style="padding:2px 4px;"><input type="number" class="pjo-m-qty" data-i="' + i + '" value="' + s.qty + '" min="1" max="999" style="width:60px;"></td>';
-                        html += '<td style="padding:2px 4px;"><button type="button" class="button-link pjo-m-del" data-i="' + i + '" title="Usuń" style="color:#c92a2a;text-decoration:none;">✕</button></td>';
-                        html += '</tr>';
-                    });
-                    html += '</table>';
-                    mSelBox.innerHTML = html;
-                }
-                mSelBox.addEventListener('click', function(e) {
-                    var del = e.target.closest ? e.target.closest('.pjo-m-del') : null;
-                    if (del) { mSel.splice(parseInt(del.getAttribute('data-i'), 10), 1); renderSel(); }
-                });
-                mSelBox.addEventListener('change', function(e) {
-                    var i = parseInt(e.target.getAttribute('data-i') || '-1', 10);
-                    if (i < 0 || !mSel[i]) return;
-                    if (e.target.classList.contains('pjo-m-fmt')) mSel[i].format = e.target.value;
-                    if (e.target.classList.contains('pjo-m-qty')) mSel[i].qty = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
-                });
-
-                function mOpen() {
-                    mModal.style.display = 'flex';
-                    document.getElementById('pjo-m-name').focus();
-                    if (!mLoaded) { mLoaded = true; browse(''); }
-                }
-                function mClose(){ mModal.style.display = 'none'; mRes.textContent = ''; }
-                mBtn.addEventListener('click', mOpen);
-                document.getElementById('pjo-m-cancel').addEventListener('click', mClose);
-                mModal.addEventListener('click', function(e){ if (e.target === mModal) mClose(); });
-                mSave.addEventListener('click', function() {
-                    var name = document.getElementById('pjo-m-name').value.trim();
-                    if (!name) { mRes.innerHTML = '<span class="pjo-st-error">Podaj imię i nazwisko.</span>'; return; }
-                    mSave.disabled = true; mRes.textContent = '⏳ Dodaję…';
-                    var fd = new FormData();
-                    fd.append('action', 'fotozlecenia_add_manual_order');
-                    fd.append('nonce', nonce);
-                    fd.append('client_name', name);
-                    fd.append('client_email', document.getElementById('pjo-m-email').value.trim());
-                    fd.append('client_phone', document.getElementById('pjo-m-phone').value.trim());
-                    fd.append('amount', document.getElementById('pjo-m-amount').value.trim() || '0');
-                    fd.append('items', JSON.stringify(mSel));
-                    fd.append('note', document.getElementById('pjo-m-note').value);
-                    fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                        .then(function(r){ return r.json(); })
-                        .then(function(j) {
-                            mSave.disabled = false;
-                            if (!j.success) { mRes.innerHTML = '<span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
-                            mRes.innerHTML = '✅ ' + esc(j.data.message) + ' — odświeżam…';
-                            setTimeout(function(){ location.reload(); }, 900);
-                        })
-                        .catch(function(e){ mSave.disabled = false; mRes.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
-                });
-            }
-
-            // Re-grant dostępu (Photo Access) — przycisk per zamówienie
+            // Nadanie dostępu do plików (FotoDostęp / Photo Access) — przycisk per zamówienie; obsługa: FotoZlecenia_Zamowienie_Reczne_Panel.
             document.querySelectorAll('.pjo-regrant-btn').forEach(function(btn) {
                 btn.addEventListener('click', function() {
                     var orderId = btn.getAttribute('data-order');
-                    if (!confirm('Przyznać ponownie dostęp do zdjęć dla zamówienia #' + orderId + '?\nKlient dostanie link ponownie (Photo Access).')) return;
+                    if (!confirm('Nadać dostęp do plików zamówienia #' + orderId + '?\nKlient dostanie maila z linkiem (także ponownie, jeśli już go dostał).')) return;
                     var orig = btn.textContent;
                     btn.disabled = true; btn.textContent = '⏳';
                     var fd = new FormData();
@@ -1563,6 +1209,7 @@ class FotoZlecenia_Orders_Dashboard {
                 <?php echo esc_html( $client ); ?>
                 <?php if ( $is_manual ) : ?>
                     <span class="pjo-manual-badge" title="<?php esc_attr_e( 'Zamówienie dodane ręcznie (spoza sklepu WWW)', 'fotozlecenia' ); ?>">✍ <?php _e( 'spoza sklepu', 'fotozlecenia' ); ?></span>
+                    <?php echo FotoZlecenia_Zamowienie_Reczne::znaczek( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stałe teksty przez htmlspecialchars. ?>
                 <?php endif; ?>
                 <?php echo null === $galeria ? '' : FotoZlecenia_Lista_Galerie::znacznik( $galeria ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
                 <?php if ( $dup ) : ?>
@@ -1612,7 +1259,7 @@ class FotoZlecenia_Orders_Dashboard {
                 <a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>" target="_blank" class="button button-small" title="<?php esc_attr_e( 'Edytuj w WooCommerce', 'fotozlecenia' ); ?>">↗</a>
                 <?php if ( ! $is_worker ) : ?>
                     <button class="button button-small pjo-build-btn" data-order="<?php echo esc_attr( $oid ); ?>" title="<?php esc_attr_e( 'Podgląd planu druku (budowanie zbiorczo → jeden folder, u góry)', 'fotozlecenia' ); ?>">🗂</button>
-                    <button class="button button-small pjo-regrant-btn" data-order="<?php echo esc_attr( $oid ); ?>" title="<?php esc_attr_e( 'Photo Access: wymuś ponowne przyznanie dostępu (ponowny link do klienta)', 'fotozlecenia' ); ?>">🔓</button>
+                    <button class="button button-small pjo-regrant-btn" data-order="<?php echo esc_attr( $oid ); ?>" title="<?php esc_attr_e( 'Nadaj dostęp do plików zamówienia (zdjęcia cyfrowe, pliki RAW) — klient dostaje maila z linkiem', 'fotozlecenia' ); ?>">🔓</button>
                     <?php echo FotoZlecenia_Wiadomosci_Panel::przycisk( (string) $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
                 <?php endif; ?>
                 <?php if ( ! empty( $meta['qnap_folder_path'] ) ) : ?>
@@ -1678,55 +1325,4 @@ class FotoZlecenia_Orders_Dashboard {
         <?php
     }
 
-    /**
-     * Strona zamówień sklepu + granice jej okna dat dla zamówień z galerii (2.4.0). Od drugiej strony zapytanie zaczyna
-     * jedno zamówienie wcześniej — ostatnie z poprzedniej strony (nie jest pokazywane) daje górną granicę okna; dolna
-     * = ostatnie na tej stronie, a na ostatniej stronie jej nie ma (trafiają tu wszystkie starsze zamówienia z galerii).
-     *
-     * @return array{0: WC_Order[], 1: int, 2: int|null, 3: int|null} zamówienia, liczba wszystkich, górna, dolna
-     */
-    private function pobierz_strone( $f, $is_worker ) {
-        if ( ! function_exists( 'wc_get_orders' ) ) {
-            return array( array(), 0, null, null ); // 2.14.2: bez Woo same galerie i archiwum, okno dat bez granic.
-        }
-        $n    = (int) $f['per_page'];
-        $p    = (int) $f['paged'];
-        $args = $this->build_query( $f, $is_worker );
-        unset( $args['paged'] );
-        $args['offset'] = $p > 1 ? ( $p - 1 ) * $n - 1 : 0;
-        $args['limit']  = $p > 1 ? $n + 1 : $n;
-        $page   = wc_get_orders( $args + array( 'paginate' => true ) );
-        $orders = is_object( $page ) ? array_values( (array) $page->orders ) : array();
-        $total  = is_object( $page ) ? (int) $page->total : 0;
-        $gorna  = $p > 1 && ! empty( $orders ) ? self::ts_zamowienia( array_shift( $orders ) ) : null;
-        $dolna  = $p * $n >= $total || empty( $orders ) ? null : self::ts_zamowienia( end( $orders ) );
-        return array( $orders, $total, $gorna, $dolna );
-    }
-
-    private static function ts_zamowienia( $order ) {
-        $d = $order->get_date_created();
-        return $d ? $d->getTimestamp() : 0;
-    }
-
-    private function build_query( $f, $is_worker ) {
-        $args = array(
-            'limit'    => $f['per_page'],
-            'paged'    => $f['paged'],
-            'orderby'  => 'date',
-            'order'    => 'DESC',
-            'return'   => 'objects',
-        );
-        // 2.4.0: znaczniki czasu w strefie strony — dawny zapis „>=OD...DO 23:59:59” Woo pomijał (filtr dat nie działał).
-        $zakres = FotoZlecenia_Lista::zakres_dat( $f['date_from'], $f['date_to'], wp_timezone() );
-        if ( null !== $zakres ) {
-            $args['date_created'] = $zakres;
-        }
-        if ( $f['status'] ) {
-            $args['status'] = str_replace( 'wc-', '', $f['status'] );
-        }
-        if ( $f['search'] ) {
-            $args['s'] = $f['search'];
-        }
-        return $args;
-    }
 }

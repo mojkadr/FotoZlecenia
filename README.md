@@ -190,6 +190,17 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     NODE_PATH=… node tests/e2e/lista.e2e.js <ciasteczka> <zrzuty> <A_WOO> <A_GAL> <B_GAL> <C_WOO> [edge|firefox]  # po każdym przebiegu nowe prepare
     wp eval-file ~/stronicowanie-staging.php prepare | cleanup    # 25 zamówień sklepu + 3 z galerii na granicach stron
     NODE_PATH=… node tests/e2e/stronicowanie.e2e.js <ciasteczka> <OD> <DO> <G1> <G2> <G3> [edge|firefox]
+    # 2.15.0 — zamówienie spoza sklepu (prywatne, RAW) i strony listy; staging stoi za bramką, więc E2E idą przez
+    # tests\staging\e2e-zlecenia.ps1 (pobiera token bramki do zmiennej środowiskowej, pliku nie zostawia):
+    bash ~/zamowienie-reczne-e2e.sh wgraj | stan | sprzataj      # paczki FotoZleceń i FotoDostępu, konto testowe, dane obu testów
+    tests\staging\e2e-zlecenia.ps1 stronicowanie <ciasteczka> <OD> <DO> <G1> <G2> <G3> [edge|firefox]
+    tests\staging\e2e-zlecenia.ps1 zamowienie-reczne <ciasteczka> <zrzuty> [edge|firefox] [wyscig]
+    #   pracuje na /MójKadr/_Testy: magazyn „TEST sesja”, RAW-y „TEST raw/Sesja A” (4 pliki RAW + 1 JPG — pliki-atrapy),
+    #   wydania „TEST wydanie”; `stan` czyta bazę, NAS i dziennik maili stagingu, `sprzataj` przywraca ustawienia
+
+Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
+
+    bash ~/sesje-wdrozenie-fz215.sh <domena> kopia | wgraj | uklad | stan | sprzataj     # tools/sesje-wdrozenie-fz215.sh
     wp eval-file ~/usuwanie-staging.php prepare | stan | cleanup  # W sklep, A galeria Woo, F FC testowe, L FC opłacone, P pakiet
     NODE_PATH=… node tests/e2e/usuwanie.e2e.js <ciasteczka> <zrzuty> <W_WOO> <A_WOO> <A_GAL> <F_GAL> <L_GAL> <P_GAL> [edge|firefox]
 

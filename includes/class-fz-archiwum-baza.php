@@ -80,8 +80,16 @@ class FotoZlecenia_Archiwum_Baza {
         return $wynik;
     }
 
-    /** Zamówienia z zakresu dat (GMT, `Y-m-d H:i:s`; '' = bez granicy), od najnowszych. @return list<array> */
-    public static function lista( $od, $do ) {
+    /** Kolumny do listy „Zamówienia” (2.15.0): data do stronicowania i pola filtrów — bez pozycji i uwag. */
+    const LEKKIE = 'id, numer, utworzone, status, status_lokalny, klient, email, faktura';
+
+    /**
+     * Zamówienia z zakresu dat (GMT, `Y-m-d H:i:s`; '' = bez granicy), od najnowszych. `$lekka` = same kolumny
+     * `LEKKIE`: lista bez filtra dat czyta całe archiwum, a pełne wiersze potrzebne są tylko dla jednej strony.
+     *
+     * @return list<array>
+     */
+    public static function lista( $od, $do, $lekka = false ) {
         global $wpdb;
         $war  = array( '1=1' );
         $args = array();
@@ -91,8 +99,23 @@ class FotoZlecenia_Archiwum_Baza {
                 $args[] = (string) $data;
             }
         }
-        $sql = 'SELECT * FROM ' . self::tabela() . ' WHERE ' . implode( ' AND ', $war ) . ' ORDER BY utworzone DESC, numer DESC';
+        $sql = 'SELECT ' . ( $lekka ? self::LEKKIE : '*' ) . ' FROM ' . self::tabela() . ' WHERE ' . implode( ' AND ', $war ) . ' ORDER BY utworzone DESC, numer DESC';
         return (array) $wpdb->get_results( array() === $args ? $sql : $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- warunki ze stałych, wartości przez prepare.
+    }
+
+    /** Pełne wiersze o podanych id (jedno zapytanie na stronę listy). @return array<int, array> id → wiersz */
+    public static function wiersze( array $ids ) {
+        global $wpdb;
+        $ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+        if ( array() === $ids ) {
+            return array();
+        }
+        $sql = 'SELECT * FROM ' . self::tabela() . ' WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+        $out = array();
+        foreach ( (array) $wpdb->get_results( $wpdb->prepare( $sql, $ids ), ARRAY_A ) as $w ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- same znaczniki %d.
+            $out[ (int) $w['id'] ] = $w;
+        }
+        return $out;
     }
 
     /** Zmiana statusu z panelu (zapamiętana na stałe; null = wraca status ze starego sklepu). */

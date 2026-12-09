@@ -105,6 +105,7 @@ class FotoZlecenia_Plugin {
 
         // Accounting (v1.0.x)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-pjo-bank-statement.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-zamowienie-reczne.php'; // 2.15.0: rodzaje zamówień spoza sklepu (raport pomija prywatne)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-accounting-table-generator.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-excel-exporter.php';
 
@@ -139,6 +140,9 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-admin-menu.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-accounting-report-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-settings.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-strona.php'; // 2.15.0: wspólne stronicowanie listy
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-panel.php'; // 2.15.0: zamówienie spoza sklepu — zapis, wydanie
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-widok.php'; // …okno i skrypt
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-orders-dashboard.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-galerie-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-galerie.php';
@@ -170,6 +174,8 @@ class FotoZlecenia_Plugin {
         // Sync customer note z WC do naszej tabeli (cache do dashboardu)
         add_action( 'woocommerce_new_order', array( $this, 'sync_order_meta' ), 10, 1 );
         add_action( 'woocommerce_update_order', array( $this, 'sync_order_meta' ), 10, 1 );
+        // 2.15.0: FotoDostęp wydaje plik wskazany przy pozycji także z folderu RAW-ów (także z zadania w tle, poza kokpitem).
+        add_filter( 'fotodostep_woo_file_roots', array( 'FotoZlecenia_Zamowienie_Reczne', 'korzenie_fotodostepu' ) );
     }
 
     /**
@@ -230,6 +236,7 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Accounting_Report_Page::get_instance();
             FotoZlecenia_Settings::get_instance();
             FotoZlecenia_Orders_Dashboard::get_instance();
+            FotoZlecenia_Zamowienie_Reczne_Panel::boot();
             FotoZlecenia_Galerie_Page::get_instance();
             FotoZlecenia_Miniatury::boot();
             FotoZlecenia_Usuwanie::boot();

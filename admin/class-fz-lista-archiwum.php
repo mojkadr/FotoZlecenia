@@ -17,11 +17,38 @@ class FotoZlecenia_Lista_Archiwum {
 
     /** Wiersze archiwum dla filtrów listy, w kształcie do `FotoZlecenia_Lista::wplec` (`utworzone`) i znacznikiem `archiwum`. */
     public static function dla_listy( array $f ) {
-        $wiersze = FotoZlecenia_Archiwum_Baza::lista( self::gmt( $f['date_from'], '00:00:00' ), self::gmt( $f['date_to'], '23:59:59' ) );
+        // 2.15.0: lekkie wiersze (data + pola filtrów) — pełne dociąga `pelne()` tylko dla wierszy jednej strony.
+        $wiersze = FotoZlecenia_Archiwum_Baza::lista( self::gmt( $f['date_from'], '00:00:00' ), self::gmt( $f['date_to'], '23:59:59' ), true );
         $out     = array();
         foreach ( $wiersze as $w ) {
             if ( FotoZlecenia_Archiwum::pasuje( $w, $f ) ) {
                 $out[] = $w + array( 'archiwum' => true );
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Wiersze strony listy: lekkie wiersze archiwum zamienione na pełne (jedno zapytanie), reszta bez zmian. Wiersz,
+     * który zniknął z archiwum między zapytaniami, wypada ze strony.
+     *
+     * @param list<array> $wiersze zamówienia spoza sklepu z jednej strony (galerie i archiwum)
+     * @return list<array>
+     */
+    public static function pelne( array $wiersze ) {
+        $ids = array();
+        foreach ( $wiersze as $w ) {
+            if ( ! empty( $w['archiwum'] ) ) {
+                $ids[] = (int) $w['id'];
+            }
+        }
+        $pelne = FotoZlecenia_Archiwum_Baza::wiersze( $ids );
+        $out   = array();
+        foreach ( $wiersze as $w ) {
+            if ( empty( $w['archiwum'] ) ) {
+                $out[] = $w;
+            } elseif ( isset( $pelne[ (int) $w['id'] ] ) ) {
+                $out[] = $pelne[ (int) $w['id'] ] + array( 'archiwum' => true );
             }
         }
         return $out;

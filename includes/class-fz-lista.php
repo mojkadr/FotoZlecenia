@@ -4,9 +4,8 @@
  * Zamówienie z galerii opłacane w kasie WooCommerce JEST zamówieniem sklepu — na liście raz, jako wiersz sklepu
  * z oznaczeniem galerii. Pozostałe (Fluent Cart, pakiet opłacony z góry) wchodzą między zamówienia sklepu po dacie.
  *
- * Stronicowanie zostaje po zamówieniach sklepu; zamówienie z galerii trafia na stronę, na której stałoby po dacie
- * (okno strony: między ostatnim zamówieniem sklepu poprzedniej strony a ostatnim tej strony). Okna kolejnych stron
- * nie nakładają się i nie zostawiają dziur — każde zamówienie z galerii jest dokładnie na jednej stronie.
+ * Stronicowanie (2.15.0) liczy wszystkie wiersze razem: zamówienia sklepu, z galerii i z archiwum, po dacie. Każde
+ * zamówienie jest dokładnie na jednej stronie, a „/strona” to liczba wierszy na ekranie (`podzial()`, `na_stronie()`).
  *
  * Czysta logika (testy bez WordPressa). Ekran — admin/class-fz-lista-galerie.php i class-pjo-orders-dashboard.php.
  *
@@ -132,13 +131,81 @@ class FotoZlecenia_Lista {
         return '' === $szukaj || false !== mb_strpos( mb_strtolower( $z['numer'] . ' ' . $z['klient'] . ' ' . $z['sesja'] ), $szukaj );
     }
 
+    /** Zamówienia spoza sklepu (galerie, archiwum) od najnowszych — w tej kolejności stoją na liście. */
+    public static function posortuj( array $osobne ) {
+        usort( $osobne, function ( $a, $b ) {
+            return self::ts( $b['utworzone'] ) <=> self::ts( $a['utworzone'] );
+        } );
+        return $osobne;
+    }
+
     /**
-     * Czy zamówienie z galerii (znacznik czasu) należy do okna strony. `$gorna` (wyłącznie) = data ostatniego zamówienia
-     * sklepu na poprzedniej stronie, null na pierwszej; `$dolna` (włącznie) = data ostatniego zamówienia sklepu na tej
-     * stronie, null na ostatniej (tam trafiają wszystkie starsze).
+     * Zakres dat zapytania sklepu (wynik `zakres_dat()`) zawężony do zamówień nie starszych niż `$ts`.
+     *
+     * @param string|null $zakres „od...do”, „>=od”, „<=do” albo null (bez filtra dat)
+     * @return string|false false = takich zamówień nie może być (pytanie do sklepu jest zbędne)
      */
-    public static function w_oknie( $ts, $gorna, $dolna ) {
-        return ( null === $gorna || $ts < $gorna ) && ( null === $dolna || $ts >= $dolna );
+    public static function zakres_od( $zakres, $ts ) {
+        $ts = (int) $ts;
+        if ( null === $zakres ) {
+            return '>=' . $ts;
+        }
+        if ( 0 === strpos( $zakres, '>=' ) ) {
+            return '>=' . max( $ts, (int) substr( $zakres, 2 ) );
+        }
+        $czesci = explode( '...', 0 === strpos( $zakres, '<=' ) ? '0...' . substr( $zakres, 2 ) : $zakres );
+        $od     = max( $ts, (int) $czesci[0] );
+        $do     = (int) ( $czesci[1] ?? 0 );
+        return $od > $do ? false : $od . '...' . $do;
+    }
+
+    /**
+     * Stronicowanie wspólnej listy (2.15.0): ile zamówień sklepu i ile spoza sklepu stoi PRZED pozycją `$start`.
+     * Do 2.14.2 strony liczyły same zamówienia sklepu, a zamówienia z galerii i archiwum wchodziły w „okno dat” strony
+     * — w sklepie, który sprzedaje głównie przez galerie, cała lista stała na jednej stronie i „/strona” nic nie
+     * zmieniało. Zamówienie spoza sklepu numer `j` stoi na pozycji `j + (zamówienia sklepu nie starsze od niego)`;
+     * szukanie połówkowe pyta sklep tylko o liczby, i tylko od drugiej strony.
+     *
+     * @param int      $start     pozycja pierwszego wiersza strony (0 = pierwsza strona)
+     * @param int[]    $osobne_ts znaczniki czasu zamówień spoza sklepu, od najnowszych
+     * @param int      $woo_razem liczba zamówień sklepu po filtrach
+     * @param callable $woo_od    fn( int $ts ): int — ile zamówień sklepu ma datę nie starszą niż `$ts`
+     * @return array{woo: int, osobne: int}
+     */
+    public static function podzial( $start, array $osobne_ts, $woo_razem, callable $woo_od ) {
+        $start = max( 0, (int) $start );
+        $hi    = min( count( $osobne_ts ), $start );
+        $lo    = min( $hi, max( 0, $start - (int) $woo_razem ) );
+        while ( $lo < $hi ) {
+            $mid = intdiv( $lo + $hi, 2 );
+            if ( $mid + (int) $woo_od( (int) $osobne_ts[ $mid ] ) >= $start ) {
+                $hi = $mid;
+            } else {
+                $lo = $mid + 1;
+            }
+        }
+        return array( 'woo' => min( (int) $woo_razem, $start - $lo ), 'osobne' => $lo );
+    }
+
+    /**
+     * Ile kandydatów z każdej listy (od pozycji z `podzial()`, od najnowszych) mieści się na stronie o `$n` wierszach.
+     * Remis dat: zamówienie sklepu pierwsze — tak samo układa wiersze `wplec()`.
+     *
+     * @param int[] $woo_ts
+     * @param int[] $osobne_ts
+     * @return array{woo: int, osobne: int}
+     */
+    public static function na_stronie( array $woo_ts, array $osobne_ts, $n ) {
+        $i = 0;
+        $j = 0;
+        while ( $i + $j < (int) $n && ( isset( $woo_ts[ $i ] ) || isset( $osobne_ts[ $j ] ) ) ) {
+            if ( isset( $osobne_ts[ $j ] ) && ( ! isset( $woo_ts[ $i ] ) || (int) $osobne_ts[ $j ] > (int) $woo_ts[ $i ] ) ) {
+                $j++;
+            } else {
+                $i++;
+            }
+        }
+        return array( 'woo' => $i, 'osobne' => $j );
     }
 
     /**

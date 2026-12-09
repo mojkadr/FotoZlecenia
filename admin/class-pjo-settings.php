@@ -83,6 +83,8 @@ class FotoZlecenia_Settings {
             'source_path'      => sanitize_text_field( wp_unslash( $_POST['qnap_source_path'] ?? '' ) ),
             'print_build_path' => sanitize_text_field( wp_unslash( $_POST['qnap_print_build_path'] ?? '' ) ),
             'print_formats'    => self::parse_print_formats( $_POST['qnap_print_formats'] ?? '' ),
+            // 2.15.0: folder plików RAW (zamówienia RAW spoza sklepu). Zła ścieżka („..”) = pusta = magazyn zdjęć.
+            'raw_path'         => FotoZlecenia_Zamowienie_Reczne::korzen( FotoZlecenia_Zamowienie_Reczne::RAW, '', is_string( $_POST['qnap_raw_path'] ?? null ) ? wp_unslash( $_POST['qnap_raw_path'] ) : '' ),
         ) );
         if ( ! FotoZlecenia_QNAP_Client::przez_fotopanel() ) {
             $data = array_merge( $data, array(
@@ -582,6 +584,10 @@ class FotoZlecenia_Settings {
                     <button type="button" class="button" id="pjo-qnap-browse">📂 <?php _e( 'Przeglądaj', 'fotozlecenia' ); ?></button>
                     <p class="description"><?php _e( 'Źródło — tu leżą oryginały sesji (Folder Builder szuka tu plików po nazwie produktu, rekurencyjnie po podfolderach lat/sezonów). To <strong>ścieżka File Station</strong> zaczynająca się od nazwy zasobu współdzielonego — np. dysk <code>M:\SESJE\Zielony i Niebieski Motylek</code> = <code>/SESJE/Zielony i Niebieski Motylek</code>. Bez ustawienia leci domyślne <code>/MójKadr/Sesje</code>. „Przeglądaj" pokaże, co NAS realnie widzi (klik w folder = wejdź głębiej).', 'fotozlecenia' ); ?></p>
                     <div id="pjo-qnap-browse-result" style="margin-top:8px;"></div>
+                </td></tr>
+            <tr><th><label for="qnap_raw_path"><?php _e( 'Folder plików RAW', 'fotozlecenia' ); ?></label></th>
+                <td><input type="text" class="regular-text" id="qnap_raw_path" name="qnap_raw_path" value="<?php echo esc_attr( $q['raw_path'] ?? '' ); ?>" placeholder="/MójKadr/RAW">
+                    <p class="description"><?php _e( 'Stąd wybiera się pliki w zamówieniu „Pliki RAW” (Zamówienia → Dodaj zamówienie spoza sklepu). Ścieżka File Station, jak wyżej. Puste = pliki RAW leżą w magazynie zdjęć.', 'fotozlecenia' ); ?></p>
                 </td></tr>
             <tr><th><label for="qnap_print_build_path"><?php _e( 'Ścieżka budowania druku', 'fotozlecenia' ); ?></label></th>
                 <td><input type="text" class="regular-text" id="qnap_print_build_path" name="qnap_print_build_path" value="<?php echo esc_attr( $q['print_build_path'] ); ?>" placeholder="/MójKadr/Druk">
