@@ -48,6 +48,11 @@ if ( 'prepare' === $stage ) {
 	$fd = (array) get_option( 'fotodostep_woo', array() );
 	add_option( $prev, array( 'fz' => $fz, 'fd' => $fd ), '', false ); // Powtórka `prepare` nie nadpisuje kopii oryginału.
 	update_option( 'fotozlecenia_settings_qnap', array( 'source_path' => $magazyn, 'raw_path' => $surowe ) + $fz );
+	// 2.17.0: z FotoPanelem foldery czyta się z jego ekranu — test ustawia je tam i osobno zapamiętuje poprzednie.
+	if ( class_exists( 'FotoZlecenia_Sciezki' ) && FotoZlecenia_Sciezki::z_fotopanelu() ) {
+		add_option( $prev . '_fp', array( 'fotopanel_sessions_folder' => get_option( 'fotopanel_sessions_folder' ), 'fotozlecenia_nas_raw' => get_option( 'fotozlecenia_nas_raw' ), 'fotozlecenia_nas_druk' => get_option( 'fotozlecenia_nas_druk' ) ), '', false );
+		FotoZlecenia_Sciezki::ustaw( array( 'magazyn' => $magazyn, 'raw' => $surowe ) );
+	}
 	update_option( 'fotodostep_woo', array( 'clients_path' => $wydania, 'naming' => 'date_lastname_id', 'expire_days' => 1 ) + $fd );
 	$nas = FotoPanel\Qnap\client();
 	if ( is_wp_error( $nas ) ) {
@@ -131,6 +136,10 @@ if ( 'prepare' === $stage ) {
 		update_option( 'fotozlecenia_settings_qnap', $kopia['fz'] );
 		update_option( 'fotodostep_woo', $kopia['fd'] );
 		delete_option( $prev );
+		foreach ( (array) get_option( $prev . '_fp', array() ) as $opcja => $wartosc ) {
+			false === $wartosc ? delete_option( $opcja ) : update_option( $opcja, $wartosc );
+		}
+		delete_option( $prev . '_fp' );
 	}
 	$fz = (array) get_option( 'fotozlecenia_settings_qnap', array() );
 	$fd = FotoDostep\Woo\settings();

@@ -273,10 +273,9 @@ class FotoZlecenia_Zamowienie_Reczne {
         return $roots;
     }
 
-    /** „Folder plików RAW” z ustawień (Ustawienia → QNAP); '' = RAW-y leżą w magazynie zdjęć. */
+    /** „Folder plików RAW” z ustawień (2.17.0: `FotoZlecenia_Sciezki`); '' = RAW-y leżą w magazynie zdjęć. */
     public static function folder_raw() {
-        $opcje = get_option( 'fotozlecenia_settings_qnap', array() );
-        return is_array( $opcje ) ? (string) ( $opcje['raw_path'] ?? '' ) : '';
+        return FotoZlecenia_Sciezki::raw();
     }
 
     /** Folder startowy przeglądarki NAS-a dla rodzaju zamówienia — z ustawień tej strony. */

@@ -210,6 +210,16 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   postarzany o 2 godziny: bez braków ma zostać użyty bez skanu, przy braku — przeskanowany od nowa.
     #   Kontrola negatywna: `wgraj` bez paczki na 2.15.1 → test kończy się po 4 porażkach (brak klucza, drugie zamówienie
     #   z powtórzonego żądania, brak ✏️, ikona 🗂 w wierszach). Wdrożenie: tools/sesje-wdrozenie-fz2160.sh, etapy jak wyżej
+    # 2.17.0 — foldery na NAS-ie w FotoPanelu, duble zamówień sprzątane po wpłacie:
+    bash ~/sciezki-duble-e2e.sh wgraj | dane | stan | sprzataj   # z tmp-admin.sh (FotoPanel) i sciezki-duble-staging.php
+    tests\staging\e2e-zlecenia.ps1 sciezki-duble <ciasteczka> <zrzuty> <IDS> [edge|firefox]
+    #   `wgraj` i `dane` wypisują IDS=P=…,A=…,… (dziesięć zamówień testu: duble, inna ilość, inny klient, zamówienie
+    #   w paczce druku, para dla wyłączonego automatu, drugi komplet); przed drugą przeglądarką `dane` od nowa. Test
+    #   zmienia „Folder druku” w FotoPanelu na „/MójKadr/_Testy/TEST druk”, klika „Sprawdź” (próba zapisu) i przywraca
+    #   poprzednią wartość; włącza automat dubli (`sprzataj` przywraca). `wgraj` wypisuje foldery przed aktualizacją i po.
+    #   Kontrola negatywna: `wgraj` bez paczki na 2.16.0 → 12 sprawdzeń pada (brak pól w FotoPanelu, brak znaczków
+    #   i paska, duble zostają po wpłacie). Wdrożenie: tools/sesje-wdrozenie-fz2170.sh <domena> kopia | wgraj | stan |
+    #   duble-wlacz | sprzataj
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

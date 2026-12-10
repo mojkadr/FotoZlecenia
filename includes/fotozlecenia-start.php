@@ -97,10 +97,13 @@ class FotoZlecenia_Plugin {
 
         // Folder Builder (Faza C v1.6.0)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-pjo-qnap-client.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-sciezki.php'; // 2.17.0: foldery na NAS-ie — z FotoPanelem w jednym miejscu
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-pjo-folder-builder.php';
 
         // Grupy pakowania + wydruki (Faza C #3/#4)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-pjo-duplicates.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-duble.php'; // 2.17.0: duble (ten sam klient, te same pozycje)
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-duble-baza.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-pjo-print-batch.php';
 
         // Accounting (v1.0.x)
@@ -141,6 +144,7 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-admin-menu.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-accounting-report-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-settings.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-ustawienia-sciezki.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-strona.php'; // 2.15.0: wspólne stronicowanie listy
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-panel.php'; // 2.15.0: zamówienie spoza sklepu — zapis, wydanie
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-widok.php'; // …okno i skrypt
@@ -151,6 +155,7 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-galerie-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-galerie.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-usuwanie.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-duble-panel.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-wiadomosci-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-odpowiedzi-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-aplikacja-admin.php';
@@ -166,6 +171,8 @@ class FotoZlecenia_Plugin {
      */
     private function init_hooks() {
         FotoZlecenia_FotoPanel::boot();
+        FotoZlecenia_Sciezki::boot(); // 2.17.0: pola folderów na ekranie FotoPanelu i jednorazowe przeniesienie wartości.
+        FotoZlecenia_Duble_Baza::boot(); // 2.17.0: po wpłacie nieopłacone duble do kosza (wpłata przychodzi też spoza kokpitu).
         FotoZlecenia_Aplikacja_Api::boot(); // 2.8.0: aplikacja na telefon — API i strona działają też poza kokpitem.
         FotoZlecenia_Aplikacja_Zlecenia_Api::boot(); // 2.14.0: pakowanie ze zdjęciami i wiadomości w aplikacji.
         FotoZlecenia_Odpowiedzi::boot(); // 2.12.0: odpowiedzi klientów z Gmaila (WP-Cron co 10 minut).
@@ -246,6 +253,7 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Galerie_Page::get_instance();
             FotoZlecenia_Miniatury::boot();
             FotoZlecenia_Usuwanie::boot();
+            FotoZlecenia_Duble_Panel::boot();
             FotoZlecenia_Wiadomosci_Panel::boot();
             FotoZlecenia_Aplikacja_Admin::boot();
             FotoZlecenia_Konto_Page::boot();

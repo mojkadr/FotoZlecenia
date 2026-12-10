@@ -101,11 +101,8 @@ const h1 = (page) => page.locator('.wrap h1').first().innerText().then((t) => t.
   check('Ustawienia: Firma, NAS i ścieżki, Etykiety, Sklepy zewnętrzne (bez Banków, Sezonów, Placówek)', JSON.stringify(zakl) === JSON.stringify(['Firma', 'NAS i ścieżki', 'Etykiety', 'Sklepy zewnętrzne']), JSON.stringify(zakl));
   await page.goto(`${ADMIN}admin.php?page=fotozlecenia-settings&tab=qnap`);
   check('NAS: połączenie z FotoPanelu (link), bez pól host/hasło i bez testu', 1 === await page.locator('[data-fz-nas-fotopanel] a[href*="page=fotopanel-nas"]').count() && 0 === await page.locator('#qnap_host, #qnap_user, #qnap_password, #pjo-qnap-test').count());
-  check('NAS: ścieżki klientów, magazynu i budowania druku zostają', 3 === await page.locator('#qnap_share_path, #qnap_source_path, #qnap_print_build_path').count());
-  await page.locator('#pjo-qnap-browse').click();
-  await page.waitForFunction(() => { const b = document.getElementById('pjo-qnap-browse-result'); return b && b.innerText.trim() !== '' && !b.innerText.includes('Listuję'); }, null, { timeout: 45000 }).catch(() => {});
-  const lista = (await page.locator('#pjo-qnap-browse-result').innerText().catch(() => '')).trim();
-  check('NAS: „Przeglądaj” magazyn kontem FotoPanelu — ścieżka i lista bez błędu', /Ścieżka:/.test(lista) && !/❌/.test(lista), lista.slice(0, 200));
+  // 2.17.0: foldery też ustawia FotoPanel (ekran „Foldery na NAS-ie”) — tu jest podgląd z odsyłaczem, bez pól i bez „Przeglądaj”.
+  check('NAS: pól ścieżek i „Przeglądaj” nie ma; podgląd trzech folderów z odsyłaczem do FotoPanelu', 0 === await page.locator('#qnap_share_path, #qnap_source_path, #qnap_raw_path, #qnap_print_build_path, #pjo-qnap-browse').count() && 3 === await page.locator('[data-fz-foldery-fotopanel] [data-fz-folder]').count() && 1 === await page.locator('[data-fz-foldery-fotopanel] a[href*="page=fotopanel-nas"]').count());
   await page.screenshot({ path: path.join(shotDir, `fz-${engine}-3-nas.png`), fullPage: true });
   await page.goto(`${ADMIN}admin.php?page=fotozlecenia-orders`);
   const kolumny = (await page.locator('.pjo-dashboard table thead th').allInnerTexts()).map((t) => t.trim());

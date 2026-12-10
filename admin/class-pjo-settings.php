@@ -72,19 +72,16 @@ class FotoZlecenia_Settings {
             'regon'   => sanitize_text_field( $_POST['company_regon'] ?? '' ),
             'address' => sanitize_textarea_field( $_POST['company_address'] ?? '' ),
         ) );
+        FotoZlecenia_Duble_Panel::zapisz_ustawienie(); // 2.17.0
     }
 
     private function save_qnap() {
         $current = get_option( 'fotozlecenia_settings_qnap', array() );
-        // 2.3.0: ścieżki i formaty zapisuje się zawsze. Dane logowania tylko bez FotoPanelu — z nim połączenie daje
+        // 2.3.0: formaty zapisuje się zawsze. Dane logowania tylko bez FotoPanelu — z nim połączenie daje
         // FotoPanel → Połączenie z NAS, a dawne dane zostają w opcji nietknięte (na wypadek wyłączenia FotoPanelu).
-        $data = array_merge( is_array( $current ) ? $current : array(), array(
-            'share_path'       => sanitize_text_field( wp_unslash( $_POST['qnap_share_path'] ?? '' ) ),
-            'source_path'      => sanitize_text_field( wp_unslash( $_POST['qnap_source_path'] ?? '' ) ),
-            'print_build_path' => sanitize_text_field( wp_unslash( $_POST['qnap_print_build_path'] ?? '' ) ),
-            'print_formats'    => self::parse_print_formats( $_POST['qnap_print_formats'] ?? '' ),
-            // 2.15.0: folder plików RAW (zamówienia RAW spoza sklepu). Zła ścieżka („..”) = pusta = magazyn zdjęć.
-            'raw_path'         => FotoZlecenia_Zamowienie_Reczne::korzen( FotoZlecenia_Zamowienie_Reczne::RAW, '', is_string( $_POST['qnap_raw_path'] ?? null ) ? wp_unslash( $_POST['qnap_raw_path'] ) : '' ),
+        // 2.17.0: tak samo ścieżki — z FotoPanelem ustawia je jego ekran „Foldery na NAS-ie”, tu pól nie ma.
+        $data = array_merge( is_array( $current ) ? $current : array(), FotoZlecenia_Ustawienia_Sciezki::z_formularza(), array(
+            'print_formats' => self::parse_print_formats( $_POST['qnap_print_formats'] ?? '' ),
         ) );
         if ( ! FotoZlecenia_QNAP_Client::przez_fotopanel() ) {
             $data = array_merge( $data, array(
@@ -378,6 +375,9 @@ class FotoZlecenia_Settings {
             wp_send_json_error( array( 'message' => __( 'Brak uprawnień.', 'fotozlecenia' ) ) );
         }
         check_ajax_referer( 'fotozlecenia_qnap_test', 'nonce' );
+        if ( FotoZlecenia_Sciezki::z_fotopanelu() ) {
+            wp_send_json_error( array( 'message' => __( 'Foldery ustawia się w FotoPanel → Połączenie z NAS.', 'fotozlecenia' ) ) );
+        }
         $path = sanitize_text_field( wp_unslash( $_POST['path'] ?? '' ) );
         $path = trim( $path );
         if ( $path !== '' && $path !== '/' ) {
@@ -527,20 +527,21 @@ class FotoZlecenia_Settings {
                 <td><input type="text" class="regular-text" id="company_regon" name="company_regon" value="<?php echo esc_attr( $c['regon'] ); ?>"></td></tr>
             <tr><th><label for="company_address"><?php _e( 'Adres', 'fotozlecenia' ); ?></label></th>
                 <td><textarea class="regular-text" rows="3" id="company_address" name="company_address"><?php echo esc_textarea( $c['address'] ); ?></textarea></td></tr>
+            <?php FotoZlecenia_Duble_Panel::wiersz_ustawien(); ?>
         </table>
         <?php
     }
 
     private function render_tab_qnap() {
         $q = wp_parse_args( get_option( 'fotozlecenia_settings_qnap', array() ), array(
-            'host' => '', 'port' => 443, 'use_ssl' => 1, 'verify_ssl' => 0, 'user' => '', 'share_path' => '', 'source_path' => '', 'print_build_path' => '/MójKadr/Druk', 'password_const' => '', 'password_encrypted' => '',
+            'host' => '', 'port' => 443, 'use_ssl' => 1, 'verify_ssl' => 0, 'user' => '', 'source_path' => '', 'print_build_path' => '/MójKadr/Druk', 'password_const' => '', 'password_encrypted' => '',
         ) );
         $has_stored_password = ! empty( $q['password_encrypted'] );
         $const_defined = $q['password_const'] && defined( $q['password_const'] );
         $fp = FotoZlecenia_QNAP_Client::przez_fotopanel();
         ?>
         <?php if ( ! $fp ) : ?>
-        <p class="description"><?php _e( 'Dane dostępu do QNAP NAS (File Station API). Magazyn źródłowych zdjęć w <code>source_path</code>, foldery klientów w <code>share_path</code>.', 'fotozlecenia' ); ?></p>
+        <p class="description"><?php _e( 'Dane dostępu do QNAP NAS (File Station API) i foldery, z których korzystają FotoZlecenia.', 'fotozlecenia' ); ?></p>
         <?php endif; ?>
         <table class="form-table">
             <?php if ( $fp ) : ?>
@@ -548,7 +549,7 @@ class FotoZlecenia_Settings {
                 <td data-fz-nas-fotopanel>
                     <?php _e( 'Host, konto i hasło NAS-a bierzemy z FotoPanelu — jedno miejsce dla wszystkich modułów:', 'fotozlecenia' ); ?>
                     <a href="<?php echo esc_url( admin_url( 'admin.php?page=fotopanel-nas' ) ); ?>"><?php _e( 'FotoPanel → Połączenie z NAS', 'fotozlecenia' ); ?></a>.
-                    <p class="description"><?php _e( 'Tu zostają tylko ścieżki na NAS-ie, formaty odbitek i numeracja wydruków.', 'fotozlecenia' ); ?></p>
+                    <p class="description"><?php echo esc_html( FotoZlecenia_Sciezki::z_fotopanelu() ? __( 'Tu zostają formaty odbitek i numeracja wydruków.', 'fotozlecenia' ) : __( 'Tu zostają tylko ścieżki na NAS-ie, formaty odbitek i numeracja wydruków.', 'fotozlecenia' ) ); ?></p>
                 </td></tr>
             <?php else : ?>
             <tr><th><label for="qnap_host">Host (DDNS)</label></th>
@@ -577,22 +578,7 @@ class FotoZlecenia_Settings {
                     </p>
                 </td></tr>
             <?php endif; ?>
-            <tr><th><label for="qnap_share_path"><?php _e( 'Ścieżka folderów klientów', 'fotozlecenia' ); ?></label></th>
-                <td><input type="text" class="regular-text" id="qnap_share_path" name="qnap_share_path" value="<?php echo esc_attr( $q['share_path'] ); ?>"></td></tr>
-            <tr><th><label for="qnap_source_path"><?php _e( 'Ścieżka magazynu zdjęć', 'fotozlecenia' ); ?></label></th>
-                <td><input type="text" class="regular-text" id="qnap_source_path" name="qnap_source_path" value="<?php echo esc_attr( $q['source_path'] ); ?>" placeholder="/SESJE/Zielony i Niebieski Motylek">
-                    <button type="button" class="button" id="pjo-qnap-browse">📂 <?php _e( 'Przeglądaj', 'fotozlecenia' ); ?></button>
-                    <p class="description"><?php _e( 'Źródło — tu leżą oryginały sesji (Folder Builder szuka tu plików po nazwie produktu, rekurencyjnie po podfolderach lat/sezonów). To <strong>ścieżka File Station</strong> zaczynająca się od nazwy zasobu współdzielonego — np. dysk <code>M:\SESJE\Zielony i Niebieski Motylek</code> = <code>/SESJE/Zielony i Niebieski Motylek</code>. Bez ustawienia leci domyślne <code>/MójKadr/Sesje</code>. „Przeglądaj" pokaże, co NAS realnie widzi (klik w folder = wejdź głębiej).', 'fotozlecenia' ); ?></p>
-                    <div id="pjo-qnap-browse-result" style="margin-top:8px;"></div>
-                </td></tr>
-            <tr><th><label for="qnap_raw_path"><?php _e( 'Folder plików RAW', 'fotozlecenia' ); ?></label></th>
-                <td><input type="text" class="regular-text" id="qnap_raw_path" name="qnap_raw_path" value="<?php echo esc_attr( $q['raw_path'] ?? '' ); ?>" placeholder="/MójKadr/RAW">
-                    <p class="description"><?php _e( 'Stąd wybiera się pliki w zamówieniu „Pliki RAW” (Zamówienia → Dodaj zamówienie spoza sklepu). Ścieżka File Station, jak wyżej. Puste = pliki RAW leżą w magazynie zdjęć.', 'fotozlecenia' ); ?></p>
-                </td></tr>
-            <tr><th><label for="qnap_print_build_path"><?php _e( 'Ścieżka budowania druku', 'fotozlecenia' ); ?></label></th>
-                <td><input type="text" class="regular-text" id="qnap_print_build_path" name="qnap_print_build_path" value="<?php echo esc_attr( $q['print_build_path'] ); ?>" placeholder="/MójKadr/Druk">
-                    <p class="description"><?php _e( 'Cel — Folder Builder tworzy tu strukturę <code>{NUMER}/{Typ}/{Rozmiar}/…</code> i kopiuje przemianowane pliki do druku.', 'fotozlecenia' ); ?></p>
-                </td></tr>
+            <?php FotoZlecenia_Ustawienia_Sciezki::wiersze( $q ); ?>
             <tr><th><label for="qnap_print_formats"><?php _e( 'Formaty odbitek', 'fotozlecenia' ); ?></label></th>
                 <td><input type="text" class="regular-text" id="qnap_print_formats" name="qnap_print_formats" value="<?php echo esc_attr( implode( ', ', FotoZlecenia_Folder_Builder::known_formats() ) ); ?>" placeholder="10x15, 15x23, 20x30">
                     <p class="description"><?php _e( 'Znane formaty odbitek, po przecinku. Używane w pickerze zdjęć zamówień spoza sklepu oraz do scalania starych etykiet po jednej krawędzi (np. „23cm" → 15x23). Pusto = domyślne z kodu (10x15, 15x23, 20x30).', 'fotozlecenia' ); ?></p>
@@ -688,83 +674,9 @@ class FotoZlecenia_Settings {
                     .catch(function(e){ rb.disabled = false; out.innerHTML = '<span style="color:red;">❌ ' + e.message + '</span>'; });
             });
         })();
-
-        // Przeglądarka ścieżki magazynu — znajdź właściwą ścieżkę File Station bez zgadywania.
-        (function(){
-            var input = document.getElementById('qnap_source_path');
-            var box = document.getElementById('pjo-qnap-browse-result');
-            var nonce = '<?php echo esc_js( wp_create_nonce( 'fotozlecenia_qnap_test' ) ); ?>';
-            var ajaxUrl = '<?php echo esc_js( admin_url( 'admin-ajax.php' ) ); ?>';
-            function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
-            function browse(path) {
-                box.innerHTML = '⏳ <?php echo esc_js( __( 'Listuję…', 'fotozlecenia' ) ); ?>';
-                var fd = new FormData();
-                fd.append('action', 'fotozlecenia_browse_qnap');
-                fd.append('nonce', nonce);
-                fd.append('path', path);
-                fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                    .then(function(r){ return r.json(); })
-                    .then(function(j){
-                        if (!j.success) { box.innerHTML = '<div style="color:#c92a2a;">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</div>'; return; }
-                        var d = j.data;
-                        var html = '<div style="background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:8px 10px;max-width:640px;">';
-                        html += '<div style="margin-bottom:6px;"><strong><?php echo esc_js( __( 'Ścieżka:', 'fotozlecenia' ) ); ?></strong> <code>' + esc(d.path) + '</code> · <?php echo esc_js( __( 'plików tutaj:', 'fotozlecenia' ) ); ?> <strong>' + d.file_count + '</strong></div>';
-                        if (d.path !== '/') {
-                            var up = d.path.replace(/\/[^\/]+$/, '') || '/';
-                            html += '<div><a href="#" class="pjo-br-up" data-path="' + esc(up) + '">⬆ <?php echo esc_js( __( 'do góry', 'fotozlecenia' ) ); ?></a></div>';
-                        }
-                        if (d.folders && d.folders.length) {
-                            html += '<div style="margin-top:4px;"><strong><?php echo esc_js( __( 'Podfoldery (klik = wejdź):', 'fotozlecenia' ) ); ?></strong></div><div style="max-height:240px;overflow:auto;">';
-                            d.folders.forEach(function(f){
-                                var child = (d.path === '/' ? '' : d.path) + '/' + f;
-                                html += '<div>📁 <a href="#" class="pjo-br-dir" data-path="' + esc(child) + '">' + esc(f) + '</a></div>';
-                            });
-                            html += '</div>';
-                        } else {
-                            html += '<div style="margin-top:4px;color:#888;"><?php echo esc_js( __( 'Brak podfolderów.', 'fotozlecenia' ) ); ?></div>';
-                        }
-                        html += '<div style="margin-top:8px;"><button type="button" class="button button-small pjo-br-use" data-path="' + esc(d.path) + '">✅ <?php echo esc_js( __( 'Użyj tej ścieżki jako magazynu', 'fotozlecenia' ) ); ?></button></div>';
-                        html += '</div>';
-                        box.innerHTML = html;
-                    })
-                    .catch(function(e){ box.innerHTML = '<div style="color:#c92a2a;">❌ ' + esc(e.message) + '</div>'; });
-            }
-            document.getElementById('pjo-qnap-browse').addEventListener('click', function(){
-                browse(input.value || '/');
-            });
-            box.addEventListener('click', function(e){
-                var dir = e.target.closest ? e.target.closest('.pjo-br-dir, .pjo-br-up') : null;
-                if (dir) { e.preventDefault(); browse(dir.getAttribute('data-path')); return; }
-                var use = e.target.closest ? e.target.closest('.pjo-br-use') : null;
-                if (use) {
-                    e.preventDefault();
-                    var p = use.getAttribute('data-path');
-                    input.value = p;
-                    input.style.background = '#dff0d8';
-                    use.disabled = true; use.textContent = '⏳ Zapisuję…';
-                    // Instant-save — bez szukania „Zapisz zmiany" na dole.
-                    var fd = new FormData();
-                    fd.append('action', 'fotozlecenia_set_source_path');
-                    fd.append('nonce', nonce);
-                    fd.append('path', p);
-                    fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                        .then(function(r){ return r.json(); })
-                        .then(function(j){
-                            use.disabled = false;
-                            if (j.success) {
-                                use.textContent = '✅ <?php echo esc_js( __( 'Zapisano jako magazyn', 'fotozlecenia' ) ); ?>';
-                                setTimeout(function(){ input.style.background=''; }, 1500);
-                            } else {
-                                use.textContent = '✅ <?php echo esc_js( __( 'Użyj tej ścieżki jako magazynu', 'fotozlecenia' ) ); ?>';
-                                alert('Błąd zapisu: ' + (j.data && j.data.message ? j.data.message : '?'));
-                            }
-                        })
-                        .catch(function(err){ use.disabled = false; alert(err.message); });
-                }
-            });
-        })();
         </script>
         <?php
+        FotoZlecenia_Ustawienia_Sciezki::skrypt();
     }
 
     private function render_tab_labels() {

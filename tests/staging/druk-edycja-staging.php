@@ -69,6 +69,11 @@ if ( 'prepare' === $stage ) {
 	$fz = (array) get_option( 'fotozlecenia_settings_qnap', array() );
 	add_option( $prev, array( 'fz' => $fz ), '', false ); // Powtórka `prepare` nie nadpisuje kopii oryginału.
 	update_option( 'fotozlecenia_settings_qnap', array( 'source_path' => $magazyn, 'raw_path' => $surowe, 'print_build_path' => $druk ) + $fz );
+	// 2.17.0: z FotoPanelem foldery czyta się z jego ekranu — test ustawia je tam i osobno zapamiętuje poprzednie.
+	if ( class_exists( 'FotoZlecenia_Sciezki' ) && FotoZlecenia_Sciezki::z_fotopanelu() ) {
+		add_option( $prev . '_fp', array( 'fotopanel_sessions_folder' => get_option( 'fotopanel_sessions_folder' ), 'fotozlecenia_nas_raw' => get_option( 'fotozlecenia_nas_raw' ), 'fotozlecenia_nas_druk' => get_option( 'fotozlecenia_nas_druk' ) ), '', false );
+		FotoZlecenia_Sciezki::ustaw( array( 'magazyn' => $magazyn, 'raw' => $surowe, 'druk' => $druk ) );
+	}
 	$qnap = new FotoZlecenia_QNAP_Client();
 	if ( ! $qnap->login() ) {
 		echo 'BŁĄD NAS: ' . $qnap->last_error . PHP_EOL;
@@ -215,6 +220,10 @@ if ( 'prepare' === $stage ) {
 	if ( is_array( $kopia ) ) {
 		update_option( 'fotozlecenia_settings_qnap', $kopia['fz'] );
 		delete_option( $prev );
+		foreach ( (array) get_option( $prev . '_fp', array() ) as $opcja => $wartosc ) {
+			false === $wartosc ? delete_option( $opcja ) : update_option( $opcja, $wartosc );
+		}
+		delete_option( $prev . '_fp' );
 	}
 	$fz = (array) get_option( 'fotozlecenia_settings_qnap', array() );
 	echo 'ustawienia po sprzątaniu: magazyn=' . ( $fz['source_path'] ?? '' ) . ' | raw=' . ( $fz['raw_path'] ?? '(brak)' ) . ' | druk=' . ( $fz['print_build_path'] ?? '(brak)' ) . ' | kopia=' . ( false === get_option( $prev ) ? 'usunięta' : 'ZOSTAŁA' ) . PHP_EOL;

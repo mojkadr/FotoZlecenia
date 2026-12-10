@@ -50,10 +50,7 @@ class FotoZlecenia_Folder_Builder {
             return new WP_Error( 'no_order', __( 'Nie znaleziono zamówienia.', 'fotozlecenia' ) );
         }
 
-        $qopt = get_option( 'fotozlecenia_settings_qnap', array() );
-        $build_root = isset( $qopt['print_build_path'] ) && $qopt['print_build_path'] !== ''
-            ? '/' . trim( $qopt['print_build_path'], '/' )
-            : '/MójKadr/Druk';
+        $build_root = FotoZlecenia_Sciezki::druk(); // 2.17.0: z FotoPanelem — FotoPanel → Połączenie z NAS.
         // #4: numer wydruku staje się głównym folderem paczki na QNAP.
         if ( $batch_number ) {
             $build_root .= '/' . self::fs_safe( $batch_number );
@@ -119,13 +116,13 @@ class FotoZlecenia_Folder_Builder {
         if ( is_array( $source_index ) ) {
             if ( $index_error ) {
                 $warnings[] = sprintf(
-                    __( '⚠ Magazyn źródłowy "%s" niedostępny: %s — popraw „Ścieżka magazynu zdjęć" w Ustawienia → QNAP (to ścieżka File Station, np. /SESJE/Zielony i Niebieski Motylek).', 'fotozlecenia' ),
-                    $source_root, $index_error
+                    __( '⚠ Magazyn źródłowy "%1$s" niedostępny: %2$s — popraw folder w %3$s (to ścieżka File Station, np. /SESJE/Zielony i Niebieski Motylek).', 'fotozlecenia' ),
+                    $source_root, $index_error, FotoZlecenia_Sciezki::gdzie_magazyn()
                 );
             } elseif ( count( $source_index ) === 0 ) {
                 $warnings[] = sprintf(
-                    __( '⚠ Magazyn źródłowy "%s" zwrócił 0 plików — sprawdź czy to właściwa ścieżka File Station (np. /SESJE/Zielony i Niebieski Motylek) w Ustawienia → QNAP.', 'fotozlecenia' ),
-                    $source_root
+                    __( '⚠ Magazyn źródłowy "%1$s" zwrócił 0 plików — sprawdź, czy to właściwa ścieżka File Station (np. /SESJE/Zielony i Niebieski Motylek): %2$s.', 'fotozlecenia' ),
+                    $source_root, FotoZlecenia_Sciezki::gdzie_magazyn()
                 );
             }
         }
@@ -494,10 +491,7 @@ class FotoZlecenia_Folder_Builder {
      * Ścieżka magazynu źródłowego z ustawień (z fallbackiem).
      */
     public static function source_root() {
-        $qopt = get_option( 'fotozlecenia_settings_qnap', array() );
-        return isset( $qopt['source_path'] ) && $qopt['source_path'] !== ''
-            ? '/' . trim( $qopt['source_path'], '/' )
-            : '/MójKadr/Sesje';
+        return FotoZlecenia_Sciezki::magazyn();
     }
 
     /** ============ PARSING ============ */

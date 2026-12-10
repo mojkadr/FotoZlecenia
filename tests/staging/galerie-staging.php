@@ -30,6 +30,11 @@ if ( 'prepare' === $stage ) {
 	$q = (array) get_option( 'fotozlecenia_settings_qnap', array() );
 	add_option( $prev, $q, '', false );
 	update_option( 'fotozlecenia_settings_qnap', array( 'print_build_path' => $druk ) + $q );
+	// 2.17.0: z FotoPanelem foldery czyta się z jego ekranu — test ustawia je tam i osobno zapamiętuje poprzednie.
+	if ( class_exists( 'FotoZlecenia_Sciezki' ) && FotoZlecenia_Sciezki::z_fotopanelu() ) {
+		add_option( $prev . '_fp', array( 'fotopanel_sessions_folder' => get_option( 'fotopanel_sessions_folder' ), 'fotozlecenia_nas_raw' => get_option( 'fotozlecenia_nas_raw' ), 'fotozlecenia_nas_druk' => get_option( 'fotozlecenia_nas_druk' ) ), '', false );
+		FotoZlecenia_Sciezki::ustaw( array( 'druk' => $druk ) );
+	}
 	$r = FotoWybor\Sprzedaz\create_session( $nazwa, $folder );
 	if ( is_wp_error( $r ) ) {
 		echo 'BŁĄD sesji: ' . $r->get_error_message() . PHP_EOL;
@@ -116,6 +121,10 @@ if ( 'prepare' === $stage ) {
 	if ( is_array( $stare ) ) {
 		update_option( 'fotozlecenia_settings_qnap', $stare );
 		delete_option( $prev );
+		foreach ( (array) get_option( $prev . '_fp', array() ) as $opcja => $wartosc ) {
+			false === $wartosc ? delete_option( $opcja ) : update_option( $opcja, $wartosc );
+		}
+		delete_option( $prev . '_fp' );
 	}
 	if ( is_file( $mu ) ) {
 		unlink( $mu );

@@ -377,6 +377,7 @@ class FotoZlecenia_Orders_Dashboard {
             </h1>
             <?php FotoZlecenia_FotoPanel::zakladki(); ?>
             <?php FotoZlecenia_Lista_Galerie::render_komunikat(); ?>
+            <?php if ( ! $is_worker ) { FotoZlecenia_Duble_Panel::pasek(); } // 2.17.0: zaległe duble opłaconych zamówień. ?>
             <?php if ( ! $is_worker ) { FotoZlecenia_Wiadomosci_Panel::powiadomienie(); } // 2.12.0: nowe odpowiedzi klientów. ?>
             <?php if ( '' !== $galerie['blad'] ) : ?>
                 <div class="notice notice-warning inline" data-fz-galerie-blad><p><?php echo esc_html( $galerie['blad'] ); ?></p></div>
@@ -953,8 +954,9 @@ class FotoZlecenia_Orders_Dashboard {
                     $sib = array_map( function( $s ) { return '#' . $s; }, (array) $dup['siblings'] );
                     $reason_lbl = strpos( $dup['reason'], 'email' ) !== false ? __( 'ten sam e-mail', 'fotozlecenia' ) : __( 'to samo nazwisko', 'fotozlecenia' );
                     ?>
-                    <span class="pjo-dup-badge" title="<?php echo esc_attr( $reason_lbl . ': ' . implode( ', ', $sib ) ); ?>">👥 <?php _e( 'dubel', 'fotozlecenia' ); ?></span>
+                    <span class="pjo-dup-badge" title="<?php echo esc_attr( $reason_lbl . ': ' . implode( ', ', $sib ) ); ?>">👥 <?php _e( 'ten sam klient', 'fotozlecenia' ); ?></span>
                 <?php endif; ?>
+                <?php echo $is_worker ? '' : FotoZlecenia_Duble_Panel::znaczek( $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- liczby i stały tekst przez htmlspecialchars. ?>
                 <?php if ( $pack_group ) : ?>
                     <span class="pjo-pack-badge" data-group="<?php echo esc_attr( $pack_group ); ?>" title="<?php echo esc_attr( __( 'Grupa pakowania — kliknij, by rozłączyć', 'fotozlecenia' ) ); ?>">📦 <?php echo esc_html( $pack_group ); ?> ✕</span>
                 <?php endif; ?>

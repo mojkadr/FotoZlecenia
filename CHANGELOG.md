@@ -1,5 +1,43 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.17.0] — 2026-12-10 — foldery na NAS-ie w FotoPanelu, duble zamówień sprzątane po wpłacie
+
+### Changed
+- **Foldery na NAS-ie ustawia się w jednym miejscu, gdy FotoZlecenia działają w FotoPanelu** (FotoPanel z ekranem
+  „Foldery na NAS-ie”, API v17): FotoPanel → Połączenie z NAS. Magazynem zdjęć jest tamtejszy „Folder z sesjami”,
+  a FotoZlecenia dopisują dwa pola: „Folder plików RAW” i „Folder druku” (przy nim „Sprawdź” próbuje zapisu).
+  W FotoZlecenia → Ustawienia → NAS i ścieżki pól ścieżek już nie ma — jest podgląd obowiązujących folderów
+  z odsyłaczem, a zapis zakładki ich nie rusza. Bez FotoPanelu (albo ze starszym) wszystko zostaje jak było.
+- **Dotychczasowe foldery przenoszą się same, raz** — przy pierwszym uruchomieniu z FotoPanelem: folder RAW i folder
+  druku trafiają do nowych pól, magazyn zdjęć do „Folderu z sesjami”, o ile ten był pusty. Niczego, co ustawiono
+  w FotoPanelu, przeniesienie nie nadpisuje; gdy oba miejsca miały różne magazyny, obowiązuje FotoPanel. Dawne
+  wartości zostają w opcji FotoZleceń (na wypadek wyłączenia FotoPanelu).
+- Pole „Ścieżka folderów klientów” zniknęło z ustawień — żaden kod go nie czytał (folder wydań ma FotoDostęp).
+- Komunikat o niedostępnym magazynie mówi, w którym miejscu naprawdę poprawia się folder.
+- Dawny znaczek „👥 dubel” (ten sam e-mail albo nazwisko, do grup pakowania) nazywa się teraz „👥 ten sam klient”.
+
+### Added
+- **Duble zamówień.** Dubel to zamówienie tego samego klienta (ten sam e-mail albo imię i nazwisko) z tymi samymi
+  pozycjami: te same zdjęcia, formaty i ilości (cena nie ma znaczenia). Na liście zamówień dostaje znaczek „⧉ dubel”
+  z numerami identycznych zamówień; nieopłacony dubel opłaconego zamówienia jest wyszarzony.
+- **Automat po wpłacie** (Ustawienia → Firma → „Po wpłacie za zamówienie przenoś do kosza jego nieopłacone duble”,
+  domyślnie wyłączony): gdy zamówienie przechodzi z nieopłaconego na opłacone, identyczne zamówienia tego klienta
+  czekające na wpłatę (oczekujące, wstrzymane, z nieudaną płatnością) idą do kosza WooCommerce. Przy obu
+  zamówieniach zostaje notatka; kosz da się przywrócić, klient nie dostaje wiadomości.
+- **Pasek zaległych dubli** nad listą zamówień: ile zamówień bez wpłaty jest dublami opłaconych, które to numery,
+  i przycisk „Przenieś do kosza” — także przy wyłączonym automacie. Serwer liczy duble od nowa przy kliknięciu.
+- Czego automat i przycisk nie ruszają: zamówień opłaconych; zamówienia założonego po wpłacie za bliźniaka (to drugi
+  komplet, nie dubel — także gdy opłaconemu przestawiono potem status tam i z powrotem); pliku RAW o tej samej nazwie
+  z innej sesji; zamówienia, które jest już w paczce druku (pasek pokazuje je do ręcznej decyzji); zamówień
+  z galerii FotoWyboru (usuwa je FotoWybór); zamówienia, które w chwili usuwania nie czeka już na wpłatę.
+
+### Notes
+- Zapytania: kontakty jednym zapytaniem na zestaw statusów (HPOS i klasyczne wpisy), pozycje z meta jednym na listę
+  zamówień, paczki druku jednym. Lista zaległych jest pamiętana 5 minut i liczona od nowa po każdej zmianie statusu;
+  sprawdza 300 najnowszych nieopłaconych zamówień.
+- Testy stagingu, które przestawiają foldery (`druk-edycja`, `zamowienie-reczne`, `galerie`, `lista`), ustawiają je
+  teraz tam, skąd są czytane (`FotoZlecenia_Sciezki::ustaw()`), i przywracają po sobie.
+
 ## [2.16.0] — 2026-12-10 — sprawdzenie plików przed budowaniem paczki, poprawianie zamówień spoza sklepu
 
 ### Changed

@@ -130,10 +130,9 @@ class FotoZlecenia_Galerie_Druk {
         return $wynik;
     }
 
-    /** Folder paczek druku z ustawień FotoZleceń (ten sam co dla WooCommerce). */
+    /** Folder paczek druku (ten sam co dla WooCommerce); 2.17.0: z FotoPanelem ustawiany w FotoPanel → Połączenie z NAS. */
     public static function print_root() {
-        $q = get_option( 'fotozlecenia_settings_qnap', array() );
-        return '/' . trim( isset( $q['print_build_path'] ) && '' !== $q['print_build_path'] ? $q['print_build_path'] : '/MójKadr/Druk', '/' );
+        return FotoZlecenia_Sciezki::druk();
     }
 
     /** @return array<int, string> id zamówienia z galerii → numer wydruku */
