@@ -185,6 +185,12 @@ $cases = array(
 	array( 'includes/class-fz-zamowienie-reczne.php', "return \$fotodostep && \$zna_plik ? 'fotodostep_force_grant' : '';", "return \$fotodostep ? 'fotodostep_force_grant' : '';", '2.15.0 RAW: wydanie przez FotoDostęp, który nie zna wskazanego pliku (klient dostaje JPG)' ),
 	array( 'includes/class-fz-zamowienie-reczne.php', "return array( 'ok' => (bool) \$przyznany, 'opis' => \$opis );", "return array( 'ok' => true, 'opis' => \$opis );", '2.15.0: „dostęp nadany” ogłoszony bez znacznika przy zamówieniu' ),
 	array( 'includes/class-fz-zamowienie-reczne.php', "if ( '' !== \$korzen && ! in_array( \$korzen, \$roots, true ) ) {", "if ( '' !== \$korzen ) {", '2.15.0 RAW: folder RAW dopisany do dozwolonych folderów FotoDostępu po raz drugi' ),
+	array( 'includes/class-fz-zamowienie-reczne.php', "if ( 'w_toku' === \$stan && (int) \$teraz - (int) ( \$zapis['od'] ?? 0 ) > self::WYDANIE_LIMIT ) {", 'if ( false ) {', '2.15.1: nadawanie dostępu, które padło na serwerze, wisi jako „w toku” bez końca (🔓 zablokowany)' ),
+	array( 'includes/class-fz-zamowienie-reczne.php', 'if ( ! isset( self::ZNACZKI_WYDANIA[ $stan ] ) ) {', "if ( '' === \$stan ) {", '2.15.1: nieznany stan z metadanych zamówienia trafia na listę' ),
+	array( 'includes/class-fz-zamowienie-reczne.php', "'opis' => is_string( \$zapis['opis'] ?? null ) ? \$zapis['opis'] : '' );", "'opis' => '' );", '2.15.1: wynik nadania dostępu bez opisu (nie wiadomo, czemu się nie udało)' ),
+	array( 'includes/class-fz-zamowienie-reczne.php', "if ( 'w_toku' === \$stan['stan'] || 'blad' === \$stan['stan'] ) {", "if ( '' !== \$stan['stan'] ) {", '2.15.1: znaczek wydania zostaje przy zamówieniu po udanym nadaniu' ),
+	array( 'includes/class-fz-zamowienie-reczne.php', "htmlspecialchars( \$stan['opis'], ENT_QUOTES, 'UTF-8' ) . '\">' . self::ZNACZKI_WYDANIA", "\$stan['opis'] . '\">' . self::ZNACZKI_WYDANIA", '2.15.1: opis błędu wydania z HTML-em wstrzyknięty w listę' ),
+	array( 'includes/class-fz-zamowienie-reczne.php', "data-order=\"' . (int) \$order_id . '\">'", "data-order=\"' . \$order_id . '\">'", '2.15.1: numer zamówienia z HTML-em w znaczku wydania' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {

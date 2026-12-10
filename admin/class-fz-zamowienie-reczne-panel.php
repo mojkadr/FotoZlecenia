@@ -18,7 +18,11 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
     const STALA_PLIKU       = 'FotoDostep\Woo\ITEM_FILE';
     const ZNACZNIK_DOSTEPU  = '_ada_access_granted';
 
+    /** @var int Zamówienie, któremu ten proces właśnie nadaje dostęp (0 = żadnemu). */
+    private static $nadawane = 0;
+
     public static function boot() {
+        add_action( 'wp_ajax_fotozlecenia_wydanie_stan', array( __CLASS__, 'ajax_stan_wydania' ) );
         add_action( 'wp_ajax_fotozlecenia_manual_browse', array( __CLASS__, 'ajax_przegladaj' ) );
         add_action( 'wp_ajax_fotozlecenia_add_manual_order', array( __CLASS__, 'ajax_dodaj' ) );
         add_action( 'wp_ajax_fotozlecenia_regrant_access', array( __CLASS__, 'ajax_nadaj_dostep' ) );
@@ -177,18 +181,89 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
         return $item;
     }
 
-    /** Przycisk 🔓 na liście i drugi krok po dodaniu zamówienia RAW: nadaj dostęp, klient dostaje maila z linkiem. */
+    /**
+     * Przycisk 🔓 na liście i drugi krok po dodaniu zamówienia RAW: nadaj dostęp, klient dostaje maila z linkiem.
+     * 2.15.1: przeglądarka dostaje odpowiedź od razu, a kopiowanie plików i mail idą po zamknięciu połączenia —
+     * zamknięcie okna albo karty niczego nie przerywa. Stan i wynik zapisane przy zamówieniu pokazuje lista.
+     */
     public static function ajax_nadaj_dostep() {
         self::sprawdz_dostep();
         $order = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $_POST['order_id'] ?? 0 ) ) : false;
         if ( ! $order ) {
             wp_send_json_error( array( 'message' => __( 'Nie znaleziono zamówienia.', 'fotozlecenia' ) ) );
         }
+        if ( '' === self::akcja( $order ) ) {
+            wp_send_json_error( array( 'message' => self::nadaj_dostep( $order )['opis'] ) ); // Nie ma czym wydać — powód od razu.
+        }
+        if ( 'w_toku' === FotoZlecenia_Zamowienie_Reczne::stan_wydania( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA ), time() )['stan'] ) {
+            // Drugie kliknięcie w trakcie nie wydaje drugi raz (klient dostałby dwa maile).
+            wp_send_json_success( array( 'w_tle' => true, 'message' => __( 'Dostęp do tego zamówienia już się nadaje w tle.', 'fotozlecenia' ) ) );
+        }
+        self::$nadawane = (int) $order->get_id();
+        self::zapisz_stan( self::$nadawane, 'w_toku', '' );
+        register_shutdown_function( array( __CLASS__, 'po_przerwaniu' ) );
+        $w_tle = self::odpowiedz_i_zamknij_polaczenie( array( 'w_tle' => true, 'message' => __( 'Dostęp nadaje się w tle — możesz zamknąć okno. Wynik pokaże się przy zamówieniu na liście.', 'fotozlecenia' ) ) );
         $wynik = self::nadaj_dostep( $order );
+        self::zapisz_stan( self::$nadawane, $wynik['ok'] ? 'gotowe' : 'blad', $wynik['opis'] );
+        self::$nadawane = 0;
+        if ( $w_tle ) {
+            exit;
+        }
         if ( ! $wynik['ok'] ) {
             wp_send_json_error( array( 'message' => $wynik['opis'] ) );
         }
         wp_send_json_success( array( 'message' => $wynik['opis'] ) );
+    }
+
+    /**
+     * Odpowiedź dla przeglądarki od razu, dalsza praca po zamknięciu połączenia (LiteSpeed, PHP-FPM).
+     * false = serwer tego nie umie: praca idzie w żądaniu, odpowiedź na końcu (jak do 2.15.0).
+     */
+    private static function odpowiedz_i_zamknij_polaczenie( array $dane ) {
+        $zamknij = function_exists( 'litespeed_finish_request' ) ? 'litespeed_finish_request' : ( function_exists( 'fastcgi_finish_request' ) ? 'fastcgi_finish_request' : '' );
+        if ( '' === $zamknij ) {
+            return false;
+        }
+        ignore_user_abort( true );
+        nocache_headers();
+        header( 'Content-Type: application/json; charset=' . get_option( 'blog_charset' ) );
+        echo wp_json_encode( array( 'success' => true, 'data' => $dane ) );
+        $zamknij();
+        return true;
+    }
+
+    /** Stan nadawania przy zamówieniu — świeży odczyt, bo akcja wydania zapisuje zamówienie po swojemu. */
+    private static function zapisz_stan( $order_id, $stan, $opis ) {
+        $order = wc_get_order( (int) $order_id );
+        if ( $order ) {
+            $order->update_meta_data( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA, array( 'stan' => $stan, 'od' => time(), 'opis' => $opis ) );
+            $order->save();
+        }
+    }
+
+    /** Proces przerwany błędem PHP w trakcie nadawania: wpis przy zamówieniu, żeby 🔓 nie czekał na limit czasu. */
+    public static function po_przerwaniu() {
+        if ( self::$nadawane > 0 ) {
+            self::zapisz_stan( self::$nadawane, 'blad', __( 'Nadawanie dostępu przerwał błąd na serwerze. Użyj 🔓, żeby spróbować jeszcze raz.', 'fotozlecenia' ) );
+        }
+    }
+
+    /** Lista odpytuje o zamówienia ze znaczkiem „nadaję dostęp” (zwykle jedno; najwyżej 20 naraz). */
+    public static function ajax_stan_wydania() {
+        self::sprawdz_dostep();
+        $stany = array();
+        foreach ( array_slice( array_filter( array_map( 'absint', explode( ',', self::pole( 'ids' ) ) ) ), 0, 20 ) as $id ) {
+            $order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : false;
+            if ( $order ) {
+                $stany[ $id ] = FotoZlecenia_Zamowienie_Reczne::stan_wydania( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA ), time() );
+            }
+        }
+        wp_send_json_success( array( 'stany' => $stany ) );
+    }
+
+    /** Akcja WooCommerce wydająca pliki tego zamówienia ('' = nie ma czym wydać). */
+    private static function akcja( WC_Order $order ) {
+        return FotoZlecenia_Zamowienie_Reczne::akcja_wydania( (string) $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META ), (bool) has_action( self::AKCJA_FOTODOSTEPU ), (bool) has_action( self::AKCJA_STARA ), defined( self::STALA_PLIKU ) );
     }
 
     /**
@@ -198,10 +273,9 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
      * @return array{ok: bool, opis: string}
      */
     public static function nadaj_dostep( WC_Order $order ) {
-        $rodzaj = (string) $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META );
-        $akcja  = FotoZlecenia_Zamowienie_Reczne::akcja_wydania( $rodzaj, (bool) has_action( self::AKCJA_FOTODOSTEPU ), (bool) has_action( self::AKCJA_STARA ), defined( self::STALA_PLIKU ) );
+        $akcja = self::akcja( $order );
         if ( '' === $akcja ) {
-            $brak = FotoZlecenia_Zamowienie_Reczne::RAW === $rodzaj ? self::raw_niedostepny() : __( 'Wtyczka wydająca zdjęcia (FotoDostęp albo Photo Access) nie jest aktywna na tej stronie.', 'fotozlecenia' );
+            $brak = FotoZlecenia_Zamowienie_Reczne::RAW === (string) $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META ) ? self::raw_niedostepny() : __( 'Wtyczka wydająca zdjęcia (FotoDostęp albo Photo Access) nie jest aktywna na tej stronie.', 'fotozlecenia' );
             return array( 'ok' => false, 'opis' => $brak );
         }
         $przed = self::notatki( $order->get_id(), 1 );

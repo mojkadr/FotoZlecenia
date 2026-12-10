@@ -1,5 +1,21 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.15.1] — 2026-12-10 — nadawanie dostępu w tle
+
+### Changed
+- **Nadanie dostępu (pliki RAW po „Dodaj zamówienie”, przycisk 🔓) nie trzyma już okna.** Przeglądarka dostaje
+  odpowiedź od razu, a kopiowanie plików na NAS-ie i mail do klienta idą na serwerze po zamknięciu połączenia —
+  zamknięcie okna, odświeżenie listy ani zamknięcie karty niczego nie przerywa. Do 2.15.0 całość szła w jednym
+  żądaniu przeglądarki.
+- Lista pokazuje przy zamówieniu znaczek **„⏳ nadaję dostęp…”** i sama go podmienia na „✅ dostęp nadany” albo
+  „❌ dostęp nie nadany” (powód w podpowiedzi) — bez odświeżania strony. Nieudane nadanie zostaje widoczne
+  na liście do następnej udanej próby przyciskiem 🔓.
+- Drugie kliknięcie 🔓 w trakcie nadawania niczego nie zleca drugi raz (klient nie dostaje dwóch maili).
+- Nadawanie, które nie skończyło się w 30 minut albo padło błędem PHP, lista pokazuje jako nieudane i pozwala
+  ponowić.
+- Serwer bez `litespeed_finish_request` / `fastcgi_finish_request` zachowuje się jak dotąd (odpowiedź po
+  zakończeniu pracy).
+
 ## [2.15.0] — 2026-12-09 — zamówienie prywatne, zamówienie plików RAW, lista ze stronami
 
 ### Added

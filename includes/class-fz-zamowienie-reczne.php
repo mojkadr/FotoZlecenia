@@ -29,6 +29,9 @@ class FotoZlecenia_Zamowienie_Reczne {
         self::PRYWATNE => array( '🏠 prywatne · poza raportem', 'Zamówienie prywatne — nie wchodzi do raportu księgowego ani do przychodu w aplikacji' ),
         self::RAW      => array( '📷 RAW', 'Pliki RAW — klient dostaje link do pobrania przez FotoDostęp' ),
     );
+    const META_WYDANIA   = '_fz_wydanie_w_tle'; // 2.15.1: array{stan, od, opis} — nadawanie dostępu po zamknięciu okna
+    const WYDANIE_LIMIT  = 1800;                // s; dłużej „w toku” = proces na serwerze padł
+    const ZNACZKI_WYDANIA = array( 'w_toku' => '⏳ nadaję dostęp…', 'gotowe' => '✅ dostęp nadany', 'blad' => '❌ dostęp nie nadany' );
 
     /** Rodzaj z formularza albo z metadanych zamówienia; wszystko spoza listy = zwykłe. */
     public static function rodzaj( $raw ) {
@@ -188,6 +191,38 @@ class FotoZlecenia_Zamowienie_Reczne {
             $opis = $przyznany ? 'Dostęp nadany.' : 'Dostęp nie został nadany: wtyczka wydająca pliki nie zostawiła śladu przy zamówieniu (wymaga uprawnienia do edycji zamówień WooCommerce).';
         }
         return array( 'ok' => (bool) $przyznany, 'opis' => $opis );
+    }
+
+    /**
+     * Stan nadawania dostępu w tle — z zapisu przy zamówieniu i z zegara. „W toku” dłużej niż WYDANIE_LIMIT to błąd:
+     * proces na serwerze padł, a przycisk 🔓 musi znów działać.
+     *
+     * @param mixed $zapis metadana META_WYDANIA
+     * @return array{stan: string, opis: string} stan: '' | 'w_toku' | 'gotowe' | 'blad'
+     */
+    public static function stan_wydania( $zapis, $teraz ) {
+        $stan = is_array( $zapis ) && is_string( $zapis['stan'] ?? null ) ? $zapis['stan'] : '';
+        if ( ! isset( self::ZNACZKI_WYDANIA[ $stan ] ) ) {
+            return array( 'stan' => '', 'opis' => '' );
+        }
+        if ( 'w_toku' === $stan && (int) $teraz - (int) ( $zapis['od'] ?? 0 ) > self::WYDANIE_LIMIT ) {
+            return array( 'stan' => 'blad', 'opis' => 'Nadawanie dostępu nie dokończyło się (przerwane na serwerze). Użyj 🔓, żeby nadać dostęp jeszcze raz.' );
+        }
+        return array( 'stan' => $stan, 'opis' => is_string( $zapis['opis'] ?? null ) ? $zapis['opis'] : '' );
+    }
+
+    /**
+     * Miejsce na znaczek nadawania dostępu przy zamówieniu na liście. Znaczek widać, gdy dostęp się nadaje albo się
+     * nie nadał; po udanym nadaniu lista pokazuje zwykły stan zamówienia (skrypt listy wpisuje tu wynik na żywo).
+     *
+     * @param array{stan: string, opis: string} $stan wynik stan_wydania()
+     */
+    public static function znaczek_wydania( array $stan, $order_id ) {
+        $html = '<span class="fz-wydanie-slot" data-order="' . (int) $order_id . '">';
+        if ( 'w_toku' === $stan['stan'] || 'blad' === $stan['stan'] ) {
+            $html .= '<span class="fz-wydanie" data-fz-wydanie="' . $stan['stan'] . '" title="' . htmlspecialchars( $stan['opis'], ENT_QUOTES, 'UTF-8' ) . '">' . self::ZNACZKI_WYDANIA[ $stan['stan'] ] . '</span>';
+        }
+        return $html . '</span>';
     }
 
     /** Lista dozwolonych folderów FotoDostępu (filtr `fotodostep_woo_file_roots`) z dopisanym folderem RAW-ów. */

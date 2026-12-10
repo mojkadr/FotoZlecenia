@@ -148,12 +148,37 @@ const check = (label, ok, detail = '') => { console.log(`  ${ok ? 'OK  ' : 'FAIL
   await page.click('#pjo-m-save');
   const raw = await czeka;
   check('RAW: zamówienie dodane (3 pliki)', raw.success === true && raw.data.rodzaj === 'raw' && raw.data.items === 3, JSON.stringify(raw));
+  const t0 = Date.now();
   const dostep = raw.success ? await czekaDostep : { success: false, data: { message: 'zamówienie nie powstało' } };
-  check('RAW: drugi krok nadał dostęp (odpowiedź po stanie zamówienia)', dostep.success === true, JSON.stringify(dostep));
-  console.log(`     komunikat wydania: ${dostep.data && dostep.data.message ? String(dostep.data.message).replace(/https?:\/\/\S+/g, '(link)') : ''}`);
-  await otworzListe();
+  const ms = Date.now() - t0;
+  // 2.15.1: nadawanie idzie na serwerze po zamknięciu połączenia — odpowiedź nie czeka na kopiowanie plików.
+  check('RAW: drugi krok odpowiada od razu, dostęp nadaje się w tle', dostep.success === true && dostep.data.w_tle === true && ms < 15000, `${ms} ms ${JSON.stringify(dostep).replace(/https?:\/\/\S+/g, '(link)')}`);
+  await page.goto('about:blank'); // Zamknięcie okna zaraz po odpowiedzi: nadawanie ma dojść do końca bez przeglądarki.
   const idR = raw.success ? raw.data.order_id : 0;
-  check('RAW: wiersz ze znaczkiem „RAW” i przyciskiem 🔓', (await wiersz(idR).locator('[data-fz-rodzaj="raw"]').count()) === 1 && (await wiersz(idR).locator('.pjo-regrant-btn').count()) === 1);
+  // Stan z atrybutu znaczka (emoji w kokpicie to obrazek); brak znaczka = nic się nie nadaje i nie ma błędu.
+  const stanWydania = (id) => page.locator(`.fz-wydanie-slot[data-order="${id}"] > [data-fz-wydanie]`).getAttribute('data-fz-wydanie', { timeout: 1500 }).catch(() => '');
+  const czekajNaWydanie = (id) => page.waitForFunction((nr) => { const z = document.querySelector(`.fz-wydanie-slot[data-order="${nr}"] > [data-fz-wydanie]`); return !z || z.getAttribute('data-fz-wydanie') !== 'w_toku'; }, id, { timeout: 240000 });
+  await otworzListe();
+  check('RAW: wiersz ze znaczkiem „RAW”, przyciskiem 🔓 i miejscem na stan wydania', (await wiersz(idR).locator('[data-fz-rodzaj="raw"]').count()) === 1 && (await wiersz(idR).locator('.pjo-regrant-btn').count()) === 1 && (await wiersz(idR).locator('.fz-wydanie-slot').count()) === 1);
+  console.log(`     po powrocie na listę: ${(await stanWydania(idR)) || 'bez znaczka (nadawanie skończone)'}`);
+  await czekajNaWydanie(idR);
+  await otworzListe();
+  const statusR = await wiersz(idR).locator('select.pjo-inline-edit[data-field="status"]').getAttribute('data-original');
+  check('RAW: nadawanie po zamknięciu okna doszło do końca (zamówienie zrealizowane, bez znaczka)', /completed/.test(String(statusR)) && (await stanWydania(idR)) === '', `status=${statusR} znaczek=${await stanWydania(idR)}`);
+
+  console.log('-- przycisk 🔓: nadanie w tle, znaczek na żywo --');
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => d.accept());
+  let czekaKlik = odpowiedz('fotozlecenia_regrant_access', 240000);
+  await wiersz(idR).locator('.pjo-regrant-btn').click();
+  const klik1 = await czekaKlik;
+  check('🔓: odpowiedź „w tle”, przy zamówieniu znaczek „nadaję dostęp” bez odświeżania listy', klik1.success === true && klik1.data.w_tle === true && (await stanWydania(idR)) === 'w_toku', `${JSON.stringify(klik1).replace(/https?:\/\/\S+/g, '(link)')} znaczek=${await stanWydania(idR)}`);
+  czekaKlik = odpowiedz('fotozlecenia_regrant_access', 240000);
+  await wiersz(idR).locator('.pjo-regrant-btn').click();
+  const klik2 = await czekaKlik;
+  check('🔓 drugi raz w trakcie: nic nie zleca ponownie (klient nie dostaje drugiego maila)', klik2.success === true && /już się nadaje/.test(String(klik2.data.message)), JSON.stringify(klik2).replace(/https?:\/\/\S+/g, '(link)'));
+  await czekajNaWydanie(idR);
+  check('🔓: znaczek sam zmienia się na „dostęp nadany”', (await stanWydania(idR)) === 'gotowe', await stanWydania(idR));
   if (idR) await zrzut(wiersz(idR), 'wiersz-raw.png');
 
   await browser.close();

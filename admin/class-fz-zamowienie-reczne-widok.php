@@ -71,6 +71,7 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
             'nonce'   => wp_create_nonce( 'fotozlecenia_dashboard' ),
             'ajax'    => admin_url( 'admin-ajax.php' ),
             'formaty' => array_values( FotoZlecenia_Folder_Builder::known_formats() ),
+            'wydanie' => FotoZlecenia_Zamowienie_Reczne::ZNACZKI_WYDANIA,
         );
         ?>
         <script>
@@ -91,6 +92,32 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                 return fetch(cfg.ajax, { method:'POST', credentials:'same-origin', body:fd }).then(function(r){ return r.json(); });
             }
             function komunikat(j) { return j && j.data && j.data.message ? j.data.message : 'Błąd'; }
+
+            // 2.15.1: znaczek „nadaję dostęp” przy zamówieniu odpytuje serwer co 5 s, aż pokaże wynik (najdłużej 20 minut).
+            var sledzenie = false;
+            function pokazWydanie(slot, stan, opis) {
+                slot.innerHTML = cfg.wydanie[stan] ? '<span class="fz-wydanie" data-fz-wydanie="' + esc(stan) + '" title="' + esc(opis) + '">' + esc(cfg.wydanie[stan]) + '</span>' : '';
+            }
+            function sledzWydania() {
+                if (sledzenie) return;
+                sledzenie = true;
+                var ile = 0;
+                (function pytaj() {
+                    var w = Array.prototype.slice.call(document.querySelectorAll('.fz-wydanie-slot > [data-fz-wydanie="w_toku"]'));
+                    if (!w.length || ++ile > 240) { sledzenie = false; return; }
+                    post({ action:'fotozlecenia_wydanie_stan', ids:w.map(function(e) { return e.parentNode.getAttribute('data-order'); }).join(',') }).then(function(j) {
+                        w.forEach(function(e) {
+                            var s = j.success && j.data.stany[e.parentNode.getAttribute('data-order')];
+                            if (s && s.stan !== 'w_toku') pokazWydanie(e.parentNode, s.stan, s.opis);
+                        });
+                    }).catch(function() { /* chwilowy błąd sieci albo wygasła sesja — następne pytanie za 5 s */ }).then(function() { setTimeout(pytaj, 5000); });
+                })();
+            }
+            window.fzWydanieWToku = function(orderId, opis) {
+                var slot = document.querySelector('.fz-wydanie-slot[data-order="' + parseInt(orderId, 10) + '"]');
+                if (slot) { pokazWydanie(slot, 'w_toku', opis); sledzWydania(); }
+            };
+            sledzWydania();
 
             function ustawRodzaj() {
                 var r = rodzaj(), raw = r === 'raw';
@@ -152,7 +179,7 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                 selBox.innerHTML = html + '</table>';
             }
             function nadajDostep(orderId, opis) {
-                res.textContent = '✅ ' + opis + ' ⏳ Nadaję dostęp (kopiowanie plików na NAS-ie może potrwać)…';
+                res.textContent = '✅ ' + opis + ' ⏳ Zlecam nadanie dostępu…';
                 post({ action:'fotozlecenia_regrant_access', order_id:orderId }).then(function(j) {
                     if (!j.success) { blad(opis + ' Dostęp NIE został nadany: ' + komunikat(j) + ' — zamówienie jest na liście, po poprawce użyj 🔓.'); return; }
                     res.innerHTML = '✅ ' + esc(opis + ' ' + komunikat(j)) + ' — odświeżam…';

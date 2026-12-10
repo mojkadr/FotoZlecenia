@@ -197,6 +197,10 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     tests\staging\e2e-zlecenia.ps1 zamowienie-reczne <ciasteczka> <zrzuty> [edge|firefox] [wyscig]
     #   pracuje na /MójKadr/_Testy: magazyn „TEST sesja”, RAW-y „TEST raw/Sesja A” (4 pliki RAW + 1 JPG — pliki-atrapy),
     #   wydania „TEST wydanie”; `stan` czyta bazę, NAS i dziennik maili stagingu, `sprzataj` przywraca ustawienia
+    # 2.15.1 — nadawanie dostępu w tle: ten sam test sprawdza odpowiedź od razu (`w_tle`), wyjście ze strony zaraz po niej,
+    #   znaczek „nadaję dostęp” przy zamówieniu, 🔓 dwa razy pod rząd (jedno wydanie) i zmianę znaczka bez odświeżania.
+    #   `wgraj` bez paczki w katalogu domowym zostawia wtyczkę ze stagingu — przebieg na starej wersji to kontrola
+    #   negatywna (5 sprawdzeń pada). Wdrożenie: tools/sesje-wdrozenie-fz2151.sh <domena> kopia | wgraj | stan | sprzataj
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

@@ -627,6 +627,9 @@ class FotoZlecenia_Orders_Dashboard {
         .pjo-manual-badge { background:#0e7490; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; cursor:help; margin-left:4px; white-space:nowrap; }
         .pjo-manual-badge.pjo-rodzaj-prywatne { background:#6d28d9; }
         .pjo-manual-badge.pjo-rodzaj-raw { background:#1f2937; }
+        .fz-wydanie { background:#b45309; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; cursor:help; margin-left:4px; white-space:nowrap; }
+        .fz-wydanie[data-fz-wydanie="gotowe"] { background:#15803d; }
+        .fz-wydanie[data-fz-wydanie="blad"] { background:#b91c1c; }
         .pjo-galeria-badge { background:#7c3aed; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; margin-left:4px; white-space:nowrap; }
         .pjo-line-item .pjo-thumbs { display:flex; flex-wrap:wrap; gap:4px; max-width:60%; }
         .pjo-thumb-brak { display:inline-flex; width:60px; height:60px; align-items:center; justify-content:center; background:#f0f0f1; color:#8c8f94; border:1px dashed #c3c4c7; border-radius:3px; font-weight:600; cursor:help; }
@@ -1045,6 +1048,8 @@ class FotoZlecenia_Orders_Dashboard {
                         .then(function(j) {
                             btn.disabled = false;
                             if (!j.success) { btn.textContent = orig; alert('Błąd: ' + (j.data && j.data.message ? j.data.message : 'unknown')); return; }
+                            // 2.15.1: dostęp nadaje się w tle — znaczek przy zamówieniu pokaże wynik (FotoZlecenia_Zamowienie_Reczne_Widok).
+                            if (j.data && j.data.w_tle && window.fzWydanieWToku) { btn.textContent = orig; window.fzWydanieWToku(orderId, j.data.message); return; }
                             btn.textContent = '✅';
                             btn.title = (j.data && j.data.message) ? j.data.message : 'OK';
                             setTimeout(function(){ btn.textContent = orig; }, 2500);
@@ -1211,6 +1216,7 @@ class FotoZlecenia_Orders_Dashboard {
                     <span class="pjo-manual-badge" title="<?php esc_attr_e( 'Zamówienie dodane ręcznie (spoza sklepu WWW)', 'fotozlecenia' ); ?>">✍ <?php _e( 'spoza sklepu', 'fotozlecenia' ); ?></span>
                     <?php echo FotoZlecenia_Zamowienie_Reczne::znaczek( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stałe teksty przez htmlspecialchars. ?>
                 <?php endif; ?>
+                <?php echo FotoZlecenia_Zamowienie_Reczne::znaczek_wydania( FotoZlecenia_Zamowienie_Reczne::stan_wydania( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA ), time() ), $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stałe teksty i htmlspecialchars. ?>
                 <?php echo null === $galeria ? '' : FotoZlecenia_Lista_Galerie::znacznik( $galeria ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
                 <?php if ( $dup ) : ?>
                     <?php

@@ -13,6 +13,7 @@ cd ~/domains/foto.margol.xce.pl/public_html || exit 1
 case "${1:-}" in
 wgraj)
 	for zip in ~/fotodostep-*.zip ~/fotozlecenia-*.zip; do
+		[ -f "$zip" ] || continue # Bez paczki wtyczka zostaje w wersji ze stagingu (próba na starej wersji = kontrola negatywna).
 		wp plugin install "$zip" --force --quiet || { echo "BŁĄD instalacji $zip"; exit 1; }
 	done
 	wp plugin list --fields=name,version,status --format=csv | grep -E '^(fotozlecenia|fotodostep|fotopanel|fotowybor|woocommerce),'
