@@ -22,7 +22,7 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
         </div>
         <div id="pjo-manual-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100001;align-items:center;justify-content:center;">
             <div style="background:#fff;border-radius:6px;padding:20px 24px;width:640px;max-width:94vw;max-height:92vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.35);">
-                <h2 style="margin:0 0 12px;">➕ <?php esc_html_e( 'Zamówienie spoza sklepu', 'fotozlecenia' ); ?></h2>
+                <h2 style="margin:0 0 12px;" id="pjo-m-tytul">➕ <?php esc_html_e( 'Zamówienie spoza sklepu', 'fotozlecenia' ); ?></h2>
                 <fieldset style="margin:0 0 10px;line-height:1.9;">
                     <legend style="font-weight:600;"><?php esc_html_e( 'Rodzaj', 'fotozlecenia' ); ?></legend>
                     <label><input type="radio" name="pjo-m-rodzaj" value="zwykle" checked> <?php esc_html_e( 'Odbitki — zwykłe zamówienie z kwotą', 'fotozlecenia' ); ?></label><br>
@@ -82,6 +82,8 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
             var el = function(id) { return document.getElementById(id); };
             var save = el('pjo-m-save'), res = el('pjo-m-result'), crumb = el('pjo-m-crumb'), list = el('pjo-m-list'), selBox = el('pjo-m-selected');
             var root = '', path = '', files = [], sel = [], created = false, kolejne = 0;
+            // 2.16.0: to samo okno poprawia zamówienie — `edytowane` = jego numer (0 = nowe), `stan` = odcisk wczytanych danych.
+            var edytowane = 0, stan = '', radia = modal.querySelectorAll('input[name="pjo-m-rodzaj"]'), rawZablokowany = modal.querySelector('input[name="pjo-m-rodzaj"][value="raw"]').disabled;
             function esc(s) { return (s == null ? '' : String(s)).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
             function rodzaj() { var r = modal.querySelector('input[name="pjo-m-rodzaj"]:checked'); return r ? r.value : 'zwykle'; }
             function blad(msg) { res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(msg) + '</span>'; }
@@ -123,7 +125,7 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                 var r = rodzaj(), raw = r === 'raw';
                 el('pjo-m-amount-box').style.display = r === 'prywatne' ? 'none' : '';
                 el('pjo-m-email-label').textContent = raw ? 'Email *' : 'Email';
-                el('pjo-m-wyslij-box').style.display = raw ? '' : 'none';
+                el('pjo-m-wyslij-box').style.display = raw && !edytowane ? '' : 'none';
                 el('pjo-m-pliki-tytul').textContent = raw ? 'Pliki RAW z NAS-a' : 'Zdjęcia z magazynu (QNAP)';
                 el('pjo-m-pliki-opis').textContent = raw ? '— wejdź w folder sesji i dodaj pliki; klient dostanie je jednym linkiem.' : '— wejdź w folder sesji i dodaj zdjęcia; format i ilość ustawisz niżej.';
                 modal.setAttribute('data-fz-rodzaj', r);
@@ -171,7 +173,8 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                     html += '<tr style="border-top:1px solid #eee;"><td style="padding:2px 4px;" title="' + esc(s.dir) + '">' + (raw ? '📷 ' : '🖼 ') + esc(s.file) + '</td>';
                     if (!raw) {
                         html += td + '<select class="pjo-m-fmt" data-i="' + i + '">';
-                        cfg.formaty.forEach(function(f) { html += '<option value="' + esc(f) + '"' + (f === s.format ? ' selected' : '') + '>' + esc(f) + '</option>'; });
+                        // Format, którego nie ma już w ustawieniach, zostaje przy pozycji, która go ma.
+                        (cfg.formaty.indexOf(s.format) < 0 ? cfg.formaty.concat([s.format]) : cfg.formaty).forEach(function(f) { html += '<option value="' + esc(f) + '"' + (f === s.format ? ' selected' : '') + '>' + esc(f) + '</option>'; });
                         html += '</select></td>' + td + '<input type="number" class="pjo-m-qty" data-i="' + i + '" value="' + s.qty + '" min="1" max="999" style="width:60px;"></td>';
                     }
                     html += td + '<button type="button" class="button-link pjo-m-del" data-i="' + i + '" title="Usuń" style="color:#c92a2a;text-decoration:none;">✕</button></td></tr>';
@@ -216,10 +219,56 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                 });
             });
             function zamknij() { if (created) { location.reload(); return; } modal.style.display = 'none'; res.textContent = ''; }
+            function tryb(id, d) {
+                d = d || { rodzaj:'zwykle', klient:'', email:'', telefon:'', kwota:'', uwagi:'', pozycje:[], stan:'' };
+                edytowane = id; stan = d.stan; sel = d.pozycje;
+                el('pjo-m-tytul').textContent = id ? '✏️ Zamówienie #' + id + ' — poprawka' : '➕ Zamówienie spoza sklepu';
+                save.textContent = id ? 'Zapisz zmiany' : 'Dodaj zamówienie';
+                radia.forEach(function(r) {
+                    r.checked = r.value === d.rodzaj;
+                    r.disabled = id ? (r.value === 'raw') !== (d.rodzaj === 'raw') : (r.value === 'raw' && rawZablokowany); // RAW zostaje RAW, odbitki odbitkami.
+                });
+                el('pjo-m-name').value = d.klient; el('pjo-m-email').value = d.email; el('pjo-m-phone').value = d.telefon;
+                el('pjo-m-amount').value = d.kwota; el('pjo-m-note').value = d.uwagi;
+                modal.setAttribute('data-fz-edytowane', id || '');
+                save.disabled = false; res.textContent = '';
+                ustawRodzaj(); renderSel(); browse('');
+            }
+            // Klucz jednorazowy „Dodaj” i „Zapisz zmiany”: jeden na wczytanie strony (po udanym zapisie lista i tak się
+            // odświeża). Przeglądarka potrafi wysłać to samo żądanie drugi raz — serwer oddaje wtedy wynik pierwszego
+            // (te same dane; poprawione dane z tego samego okna są dla serwera nową operacją).
+            function klucz() {
+                var k = modal.getAttribute('data-fz-klucz');
+                if (!k) {
+                    k = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+                    modal.setAttribute('data-fz-klucz', k);
+                }
+                return k;
+            }
+            function zapiszZmiany(dane) {
+                dane.action = 'fotozlecenia_manual_zapisz'; dane.order_id = edytowane; dane.stan = stan; dane.klucz = klucz();
+                post(dane).then(function(j) {
+                    if (!j.success) { save.disabled = false; blad(komunikat(j)); return; }
+                    created = true; // Zapisane — zamknięcie okna odświeża listę.
+                    if (j.data.uwaga) { res.innerHTML = '✅ ' + esc(j.data.message) + '<br><strong data-fz-uwaga>⚠ ' + esc(j.data.uwaga) + '</strong>'; return; }
+                    res.innerHTML = '✅ ' + esc(j.data.message) + ' — odświeżam…';
+                    setTimeout(function(){ location.reload(); }, 900);
+                }).catch(function(e) { save.disabled = false; blad(e.message); });
+            }
             btn.addEventListener('click', function() {
                 modal.style.display = 'flex';
+                if (edytowane) tryb(0); else if (!root) { ustawRodzaj(); browse(''); }
                 el('pjo-m-name').focus();
-                if (!root) { ustawRodzaj(); browse(''); }
+            });
+            document.addEventListener('click', function(e) {
+                var b = e.target.closest('[data-fz-edytuj]'), id = b ? parseInt(b.getAttribute('data-fz-edytuj'), 10) : 0;
+                if (!id || created) return;
+                e.preventDefault();
+                modal.style.display = 'flex'; save.disabled = true; res.textContent = '⏳ Wczytuję zamówienie #' + id + '…';
+                post({ action:'fotozlecenia_manual_dane', order_id:id }).then(function(j) {
+                    tryb(j.success ? id : 0, j.success ? j.data : null); // Bez danych okno wraca do pustego „Dodaj”, z powodem niżej.
+                    if (!j.success) blad(komunikat(j));
+                }).catch(function(e) { tryb(0); blad(e.message); });
             });
             el('pjo-m-cancel').addEventListener('click', zamknij);
             modal.addEventListener('click', function(e) { if (e.target === modal) zamknij(); });
@@ -228,9 +277,12 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                 if (!name) { blad('Podaj imię i nazwisko.'); return; }
                 if (r === 'raw' && !email) { blad('Podaj adres e-mail klienta — na ten adres idzie link do plików.'); return; }
                 if (r === 'raw' && !sel.length) { blad('Wybierz przynajmniej jeden plik RAW.'); return; }
-                save.disabled = true; res.textContent = '⏳ Dodaję…';
-                post({ action:'fotozlecenia_add_manual_order', rodzaj:r, client_name:name, client_email:email, client_phone:el('pjo-m-phone').value.trim(),
-                    amount:r === 'prywatne' ? '' : el('pjo-m-amount').value.trim(), items:JSON.stringify(sel), note:el('pjo-m-note').value }).then(function(j) {
+                save.disabled = true; res.textContent = edytowane ? '⏳ Zapisuję…' : '⏳ Dodaję…';
+                var dane = { rodzaj:r, client_name:name, client_email:email, client_phone:el('pjo-m-phone').value.trim(),
+                    amount:r === 'prywatne' ? '' : el('pjo-m-amount').value.trim(), items:JSON.stringify(sel), note:el('pjo-m-note').value };
+                if (edytowane) { zapiszZmiany(dane); return; }
+                dane.action = 'fotozlecenia_add_manual_order'; dane.klucz = klucz();
+                post(dane).then(function(j) {
                     if (!j.success) { save.disabled = false; blad(komunikat(j)); return; }
                     created = true; // Zamówienie istnieje — przycisk zostaje wyłączony, zamknięcie okna odświeża listę.
                     if (r === 'raw' && el('pjo-m-wyslij').checked) { nadajDostep(j.data.order_id, j.data.message); return; }

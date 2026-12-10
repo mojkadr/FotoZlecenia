@@ -201,6 +201,15 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   znaczek „nadaję dostęp” przy zamówieniu, 🔓 dwa razy pod rząd (jedno wydanie) i zmianę znaczka bez odświeżania.
     #   `wgraj` bez paczki w katalogu domowym zostawia wtyczkę ze stagingu — przebieg na starej wersji to kontrola
     #   negatywna (5 sprawdzeń pada). Wdrożenie: tools/sesje-wdrozenie-fz2151.sh <domena> kopia | wgraj | stan | sprzataj
+    # 2.16.0 — sprawdzenie plików przed budowaniem paczki, ✏️ poprawianie zamówień spoza sklepu, klucz jednorazowy:
+    bash ~/druk-edycja-e2e.sh wgraj | dane | stan | sprzataj     # z tmp-admin.sh (FotoPanel) i druk-edycja-staging.php
+    tests\staging\e2e-zlecenia.ps1 druk-edycja <ciasteczka> <zrzuty> <BRAK_ID> <RAW_ID> <SKLEP_ID> [edge|firefox]
+    #   `wgraj` i `dane` wypisują trzy id (zamówienie z brakującym plikiem, RAW z nadanym dostępem, zamówienie bez
+    #   znacznika „spoza sklepu”); przed drugą przeglądarką `dane` od nowa. Test buduje paczkę w „/MójKadr/_Testy/TEST druk”
+    #   (ustawienia stagingu przestawia `wgraj`, przywraca `sprzataj` razem z folderami paczek testu). Spis magazynu jest
+    #   postarzany o 2 godziny: bez braków ma zostać użyty bez skanu, przy braku — przeskanowany od nowa.
+    #   Kontrola negatywna: `wgraj` bez paczki na 2.15.1 → test kończy się po 4 porażkach (brak klucza, drugie zamówienie
+    #   z powtórzonego żądania, brak ✏️, ikona 🗂 w wierszach). Wdrożenie: tools/sesje-wdrozenie-fz2160.sh, etapy jak wyżej
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

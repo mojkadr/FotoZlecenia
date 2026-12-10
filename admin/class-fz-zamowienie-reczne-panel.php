@@ -2,7 +2,8 @@
 /**
  * Zamówienie spoza sklepu — zapis i wydanie (2.15.0; do 2.14.2 w klasie listy zamówień). Trzy rodzaje: zwykłe,
  * prywatne (bez kwoty, poza raportem księgowym) i pliki RAW (pliki wskazane pełną ścieżką, wydaje je FotoDostęp).
- * Sprawdzenie danych: FotoZlecenia_Zamowienie_Reczne (czysta logika); okno i skrypt: FotoZlecenia_Zamowienie_Reczne_Widok.
+ * Sprawdzenie danych: FotoZlecenia_Zamowienie_Reczne (czysta logika); okno i skrypt: FotoZlecenia_Zamowienie_Reczne_Widok;
+ * zapis w WooCommerce i klucz jednorazowy: FotoZlecenia_Zamowienie_Reczne_Zapis; poprawka zamówienia: …_Edycja.
  *
  * @package FotoZlecenia
  */
@@ -118,67 +119,31 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
         if ( '' !== $dane['email'] && ! is_email( $dane['email'] ) ) {
             wp_send_json_error( array( 'message' => __( 'Nieprawidłowy adres e-mail.', 'fotozlecenia' ) ) ); // WooCommerce odrzuciłby go wyjątkiem.
         }
-        $order = self::utworz( $dane );
+        // 2.16.0: klucz z okna — żądanie powtórzone przez przeglądarkę albo serwer dostaje zamówienie z pierwszego.
+        $klucz = FotoZlecenia_Zamowienie_Reczne_Zapis::klucz_zadania( self::pole( 'klucz' ), $dane );
+        if ( '' !== $klucz && ! FotoZlecenia_Zamowienie_Reczne_Zapis::zajmij( $klucz ) ) {
+            $id = FotoZlecenia_Zamowienie_Reczne_Zapis::wynik( $klucz );
+            if ( 0 === $id ) {
+                wp_send_json_error( array( 'message' => __( 'To zamówienie właśnie się dodaje — odśwież listę za chwilę.', 'fotozlecenia' ) ) );
+            }
+            self::dodane( $id, $dane, true );
+        }
+        $order = FotoZlecenia_Zamowienie_Reczne_Zapis::utworz( $dane );
+        FotoZlecenia_Zamowienie_Reczne_Zapis::zapamietaj( $klucz, is_wp_error( $order ) ? 0 : $order->get_id() );
         if ( is_wp_error( $order ) ) {
             wp_send_json_error( array( 'message' => $order->get_error_message() ) );
         }
+        self::dodane( $order->get_id(), $dane, false );
+    }
+
+    private static function dodane( $order_id, array $dane, $powtorka ) {
         wp_send_json_success( array(
-            'order_id' => $order->get_id(),
+            'order_id' => $order_id,
             'items'    => count( $dane['pozycje'] ),
             'rodzaj'   => $dane['rodzaj'],
-            'message'  => sprintf( __( 'Dodano zamówienie #%d.', 'fotozlecenia' ), $order->get_id() ),
+            'powtorka' => $powtorka,
+            'message'  => sprintf( __( 'Dodano zamówienie #%d.', 'fotozlecenia' ), $order_id ),
         ) );
-    }
-
-    /**
-     * @param array $dane wynik FotoZlecenia_Zamowienie_Reczne::sprawdz()
-     * @return WC_Order|WP_Error
-     */
-    private static function utworz( array $dane ) {
-        // Status od razu „W trakcie realizacji”, pozycje dopiero potem: automat wydania cyfrowego widzi puste
-        // zamówienie i nic nie wysyła — pliki RAW idą do klienta dopiero po świadomym „Nadaj dostęp”.
-        $order = wc_create_order( array( 'status' => 'processing', 'created_via' => 'pjo-manual' ) );
-        if ( is_wp_error( $order ) ) {
-            return $order;
-        }
-        list( $imie, $nazwisko ) = FotoZlecenia_Zamowienie_Reczne::imie_nazwisko( $dane['klient'] );
-        $order->set_billing_first_name( $imie );
-        $order->set_billing_last_name( $nazwisko );
-        $order->set_billing_email( $dane['email'] );
-        $order->set_billing_phone( $dane['telefon'] );
-        $order->set_customer_note( $dane['uwagi'] );
-        foreach ( $dane['pozycje'] as $p ) {
-            $order->add_item( self::pozycja( $p ) );
-        }
-        $order->set_total( $dane['kwota'] );
-        $order->update_meta_data( '_pjo_manual_order', 'yes' );
-        $order->update_meta_data( FotoZlecenia_Zamowienie_Reczne::META, $dane['rodzaj'] );
-        $order->save();
-        /* translators: 1: rodzaj zamówienia, 2: login użytkownika */
-        $order->add_order_note( sprintf( __( '[PJO] Zamówienie spoza sklepu (%1$s) dodane ręcznie przez %2$s.', 'fotozlecenia' ), $dane['rodzaj'], wp_get_current_user()->user_login ) );
-        FotoZlecenia_Plugin::get_instance()->sync_order_meta( $order->get_id() ); // Uwagi i heurystyka FV jak dla zamówień ze sklepu.
-        return $order;
-    }
-
-    /** Pozycja zamówienia. Etykiety metadanych celowo bez __() — to odpowiedniki pól produktu w sklepie (dane, nie UI). */
-    private static function pozycja( array $p ) {
-        $item = new WC_Order_Item_Product();
-        $item->set_name( $p['nazwa'] );
-        if ( isset( $p['sciezka'] ) ) {
-            // RAW: pole „Wersja elektroniczna” czyni pozycję cyfrową (druk ją pomija, wydaje FotoDostęp),
-            // a ukryta ścieżka wskazuje plik — RAW i JPG z sesji mają tę samą nazwę bez rozszerzenia.
-            $item->set_quantity( 1 );
-            $item->add_meta_data( 'Wersja elektroniczna', 'plik RAW (' . $p['plik'] . ')' );
-            $item->add_meta_data( constant( self::STALA_PLIKU ), $p['sciezka'] );
-            return $item;
-        }
-        // Odbitka: Folder Builder dopasuje plik źródłowy po nazwie i policzy ilość jak przy zamówieniach WWW.
-        $item->set_quantity( $p['ile'] );
-        $item->add_meta_data( 'Wydruk odbitki', $p['format'] );
-        if ( $p['ile'] > 1 ) {
-            $item->add_meta_data( 'Ilość dodatkowych odbitek ' . $p['format'], (string) ( $p['ile'] - 1 ) );
-        }
-        return $item;
     }
 
     /**

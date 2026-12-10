@@ -84,14 +84,16 @@ class FotoZlecenia_Zamowienie_Reczne {
      * @param array    $in      rodzaj, klient, email, telefon, kwota, uwagi, pozycje (lista z przeglądarki NAS-a)
      * @param string[] $formaty znane formaty odbitek
      * @param string   $korzen  folder, z którego wolno wybierać pliki RAW
+     * @param array    $zachowane edycja (2.16.0): pozycje zostające w zamówieniu, z zachowane(); `pozycje` wyniku to tylko nowe
      * @return array{blad: string}|array{rodzaj: string, klient: string, email: string, telefon: string, kwota: float, uwagi: string, pozycje: list<array>}
      */
-    public static function sprawdz( array $in, array $formaty, $korzen ) {
+    public static function sprawdz( array $in, array $formaty, $korzen, array $zachowane = array() ) {
         $rodzaj = self::rodzaj( $in['rodzaj'] ?? '' );
         $klient = trim( (string) ( $in['klient'] ?? '' ) );
         $email  = trim( (string) ( $in['email'] ?? '' ) );
         $kwota  = self::PRYWATNE === $rodzaj ? 0.0 : self::kwota( $in['kwota'] ?? '' );
         $wej    = is_array( $in['pozycje'] ?? null ) ? $in['pozycje'] : array();
+        $nowe   = array_filter( $wej, function ( $p ) { return ! is_array( $p ) || ! isset( $p['item'] ); } ); // `item` = pozycja już w zamówieniu.
         if ( '' === $klient ) {
             return array( 'blad' => 'Podaj imię i nazwisko klienta.' );
         }
@@ -107,11 +109,47 @@ class FotoZlecenia_Zamowienie_Reczne {
         if ( count( $wej ) > self::MAX_POZYCJI ) {
             return array( 'blad' => 'Za dużo pozycji w jednym zamówieniu (najwyżej ' . self::MAX_POZYCJI . ').' );
         }
-        $pozycje = self::RAW === $rodzaj ? self::pliki_raw( $wej, $korzen ) : self::odbitki( $wej, $formaty );
-        if ( self::RAW === $rodzaj && array() === $pozycje ) {
+        $pozycje = self::RAW === $rodzaj ? self::pliki_raw( $nowe, $korzen ) : self::odbitki( $nowe, $formaty );
+        $sa      = array_column( $zachowane, 'sciezka' );
+        $pozycje = array_values( array_filter( $pozycje, function ( $p ) use ( $sa ) { return ! isset( $p['sciezka'] ) || ! in_array( $p['sciezka'], $sa, true ); } ) );
+        if ( self::RAW === $rodzaj && array() === $pozycje && array() === $zachowane ) {
             return array( 'blad' => 'Wybierz przynajmniej jeden plik RAW.' );
         }
         return array( 'rodzaj' => $rodzaj, 'klient' => $klient, 'email' => $email, 'telefon' => trim( (string) ( $in['telefon'] ?? '' ) ), 'kwota' => $kwota, 'uwagi' => trim( (string) ( $in['uwagi'] ?? '' ) ), 'pozycje' => $pozycje );
+    }
+
+    /**
+     * Edycja (2.16.0): pozycje, które zostają w zamówieniu — po id pozycji. Odbitce wolno zmienić format (znany
+     * albo dotychczasowy) i ilość; plik RAW zostaje, jaki był. Cudze id, powtórka i pozycja nie tego rodzaju odpadają.
+     *
+     * @param array $wej        lista z okna; pozycja istniejąca ma `item`
+     * @param array $istniejace id pozycji → array{nazwa: string, format?: string, sciezka?: string}
+     * @return array<int, array> id pozycji → pozycja w kształcie z odbitki() / pliki_raw()
+     */
+    public static function zachowane( array $wej, array $istniejace, $rodzaj, array $formaty ) {
+        $out = array();
+        foreach ( $wej as $p ) {
+            $id    = is_array( $p ) && is_scalar( $p['item'] ?? null ) ? (int) $p['item'] : 0;
+            $stara = $istniejace[ $id ] ?? null;
+            if ( ! is_array( $stara ) || isset( $out[ $id ] ) || ( self::RAW === $rodzaj ) !== isset( $stara['sciezka'] ) ) {
+                continue;
+            }
+            if ( self::RAW === $rodzaj ) {
+                $out[ $id ] = array( 'nazwa' => (string) $stara['nazwa'], 'plik' => substr( (string) strrchr( '/' . $stara['sciezka'], '/' ), 1 ), 'sciezka' => (string) $stara['sciezka'] );
+                continue;
+            }
+            $format = is_string( $p['format'] ?? null ) ? $p['format'] : '';
+            if ( in_array( $format, $formaty, true ) || ( '' !== $format && $format === ( $stara['format'] ?? '' ) ) ) {
+                $out[ $id ] = array( 'nazwa' => (string) $stara['nazwa'], 'plik' => (string) $stara['nazwa'], 'format' => $format, 'ile' => max( 1, min( 999, (int) ( $p['qty'] ?? 1 ) ) ) );
+            }
+        }
+        return $out;
+    }
+
+    /** Edycja: zwykłe ↔ prywatne wolno; RAW zostaje RAW, a odbitki nie stają się RAW (inne pozycje, wydany dostęp). '' = nie wolno. */
+    public static function rodzaj_po_edycji( $stary, $nowy ) {
+        $nowy = self::rodzaj( $nowy );
+        return ( self::RAW === self::rodzaj( $stary ) ) === ( self::RAW === $nowy ) ? $nowy : '';
     }
 
     /** Kwota z pola („12,50”, puste = 0); null = nie jest kwotą albo poza 0…KWOTA_MAX. */

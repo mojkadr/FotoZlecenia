@@ -1,5 +1,43 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.16.0] — 2026-12-10 — sprawdzenie plików przed budowaniem paczki, poprawianie zamówień spoza sklepu
+
+### Changed
+- **Sprawdzenie plików jest teraz częścią budowania paczki druku.** „Zbuduj NOWY folder druku” i „Dodaj” najpierw
+  pokazują, dokąd pójdą pliki, ile jest gotowych, których brakuje (po nazwie, przy zamówieniu) i które pozycje
+  zostaną pominięte — dopiero potem „Buduj” albo „Anuluj”. Anulowanie niczego nie tworzy na NAS-ie. Dotyczy też
+  zamówień z galerii: nieopłacone są pokazane jako takie, które nie wejdą do paczki.
+- Ikona 🗂 („plan budowy”) zniknęła z wierszy — robiła osobno to samo sprawdzenie i niczego nie budowała.
+- **Wynik budowania zostaje na ekranie, gdy coś się nie udało**: lista plików z błędem (zamówienie, nazwa, powód)
+  i przycisk „Odśwież listę zamówień”. Do 2.15.1 strona przeładowywała się po 1,6 s, a o błędach mówiła sama liczba.
+- **Pełny skan magazynu tylko wtedy, gdy jest potrzebny.** Sprawdzenie korzysta z zapamiętanego spisu plików bez
+  względu na jego wiek; skan (na magazynie Mój Kadr około 98 s) rusza, gdy któregoś pliku w spisie nie ma, a spis
+  ma ponad 15 minut, albo po „Odśwież spis magazynu”. Do 2.15.1 skan szedł przy każdym podglądzie po 15 minutach.
+- **Numer paczki dla zamówień spoza sklepu** bierze klienta, rok i sezon z folderu sesji, w którym leżą zdjęcia
+  (`<magazyn>/<klient>/<rok>/<sezon>/…`), np. `26ZiNMZ4` zamiast `26X4`. Paczka mieszana (sklep + spoza sklepu)
+  numeruje się jak dotąd — po zamówieniach ze sklepu.
+- Zamówienie spoza sklepu nie dostaje już ostrzeżenia o braku sezonu w planie (nie ma produktu z kategorią sezonu).
+
+### Added
+- **Poprawianie zamówienia spoza sklepu — przycisk ✏️ w wierszu.** Otwiera to samo okno z danymi zamówienia:
+  klient, e-mail, telefon, kwota, uwagi, zdjęcia (format, ilość, dodanie, usunięcie), pliki RAW (dodanie, usunięcie)
+  i rodzaj zwykłe ↔ prywatne. Zamówienie RAW zostaje zamówieniem RAW. Pozycja bez zmian zostaje nietknięta.
+  - Zamówienie, które jest już w paczce druku: zapis mówi wprost, że folder paczki się nie zmienił.
+  - Zamówienie RAW z nadanym dostępem: nowe pliki trafiają do klienta dopiero po ponownym 🔓 (klient dostaje maila
+    jeszcze raz); pliki usunięte z zamówienia zostają w folderze klienta na NAS-ie — zapis podaje ten folder.
+  - Zapis przyjmuje zmiany tylko dla stanu, który okno wczytało: okno otwarte przed czyjąś zmianą (druga karta)
+    dostaje „Zamówienie zmieniło się od otwarcia okna” zamiast nadpisać albo zdublować pozycje.
+- **„Dodaj zamówienie” i „Zapisz zmiany” nie wykonują się dwa razy z jednego kliknięcia.** Przeglądarka potrafi
+  wysłać to samo żądanie drugi raz (na stagingu po jednym kliknięciu zapis wykonał się raz, a strona dostała odpowiedź,
+  jaką dostaje dopiero drugie żądanie; najpewniej tak powstały dwa zamówienia z jednego kliknięcia w 2.15.0).
+  Okno wysyła klucz jednorazowy, serwer splata go z wysłanymi danymi: to samo żądanie drugi raz dostaje wynik
+  pierwszego (numer utworzonego zamówienia albo odpowiedź pierwszego zapisu), a poprawione dane z tego samego okna
+  są nową operacją. Klucze dodawania starsze niż doba sprzątają się same.
+
+### Removed
+- Akcje `fotozlecenia_build_preview` i `fotozlecenia_build_execute` (podgląd i budowanie jednego zamówienia z wiersza).
+  Jedno zamówienie buduje się jak każde inne: zaznacz → „Zbuduj NOWY folder druku”.
+
 ## [2.15.1] — 2026-12-10 — nadawanie dostępu w tle
 
 ### Changed

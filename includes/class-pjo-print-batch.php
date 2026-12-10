@@ -48,9 +48,7 @@ class FotoZlecenia_Print_Batch {
      * @return array {number, client_initials, season_letter, year2, seq}
      */
     public static function generate_number( $client, $season, $year = '' ) {
-        $year2 = $year !== '' && preg_match( '/(\d{2})$/', $year, $m ) ? $m[1] : substr( (string) gmdate( 'Y' ), -2 );
-        $initials = self::client_initials( $client );
-        $season_letter = self::season_letter( $season );
+        list( $year2, $initials, $season_letter ) = self::prefiks( $client, $season, $year );
         $seq = self::next_seq();
         $number = $year2 . $initials . $season_letter . $seq;
         return array(
@@ -60,6 +58,16 @@ class FotoZlecenia_Print_Batch {
             'year2'           => $year2,
             'seq'             => $seq,
         );
+    }
+
+    /**
+     * Początek numeru bez licznika (2.16.0) — sprawdzenie przed budowaniem pokazuje go, zanim numer zostanie nadany.
+     *
+     * @return array{0: string, 1: string, 2: string} rok (2 cyfry), inicjały klienta, litera sezonu
+     */
+    public static function prefiks( $client, $season, $year = '' ) {
+        $year2 = $year !== '' && preg_match( '/(\d{2})$/', $year, $m ) ? $m[1] : substr( (string) gmdate( 'Y' ), -2 );
+        return array( $year2, self::client_initials( $client ), self::season_letter( $season ) );
     }
 
     /**

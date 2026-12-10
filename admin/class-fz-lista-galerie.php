@@ -244,7 +244,9 @@ class FotoZlecenia_Lista_Galerie {
         if ( is_wp_error( $d ) ) {
             return $d;
         }
-        $bledy = count( array_filter( $d['wyniki'], function ( $w ) { return 'blad' === $w['stan']; } ) );
-        return array( 'batch_number' => $d['numer'], 'orders' => count( array_unique( array_column( $d['wyniki'], 'numer' ) ) ), 'copied' => (int) $d['skopiowane'], 'errors' => $bledy, 'base_path' => $d['folder'] );
+        $bledy = array_values( array_filter( $d['wyniki'], function ( $w ) { return 'blad' === $w['stan']; } ) );
+        // 2.16.0: `bledy_lista` — które pliki nie weszły do paczki (wcześniej sama liczba).
+        $lista = array_map( function ( $w ) { return '#' . $w['numer'] . ': ' . $w['opis'] . ' — ' . $w['info']; }, $bledy );
+        return array( 'batch_number' => $d['numer'], 'orders' => count( array_unique( array_column( $d['wyniki'], 'numer' ) ) ), 'copied' => (int) $d['skopiowane'], 'errors' => count( $bledy ), 'base_path' => $d['folder'], 'bledy_lista' => $lista );
     }
 }

@@ -36,8 +36,6 @@ class FotoZlecenia_Orders_Dashboard {
     private function __construct() {
         add_action( 'wp_ajax_fotozlecenia_update_order_field', array( $this, 'ajax_update_order_field' ) );
         add_action( 'wp_ajax_fotozlecenia_get_line_items', array( $this, 'ajax_get_line_items' ) );
-        add_action( 'wp_ajax_fotozlecenia_build_preview', array( $this, 'ajax_build_preview' ) );
-        add_action( 'wp_ajax_fotozlecenia_build_execute', array( $this, 'ajax_build_execute' ) );
         add_action( 'wp_ajax_fotozlecenia_build_bulk', array( $this, 'ajax_build_bulk' ) );
         add_action( 'wp_ajax_fotozlecenia_build_append', array( $this, 'ajax_build_append' ) );
         add_action( 'wp_ajax_fotozlecenia_link_pack_group', array( $this, 'ajax_link_pack_group' ) );
@@ -75,84 +73,6 @@ class FotoZlecenia_Orders_Dashboard {
     /** ============ FOLDER BUILDER (Faza C) ============ */
 
     /**
-     * Dry-run: zbuduj plan druku i sprawdź dopasowanie plików źródłowych na QNAP.
-     */
-    public function ajax_build_preview() {
-        if ( ! current_user_can( 'fotozlecenia_manage_orders' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Brak uprawnień.', 'fotozlecenia' ) ) );
-        }
-        check_ajax_referer( 'fotozlecenia_dashboard', 'nonce' );
-        $order_id = absint( $_POST['order_id'] ?? 0 );
-        if ( ! $order_id ) {
-            wp_send_json_error( array( 'message' => 'Bad request' ) );
-        }
-        @set_time_limit( 0 );
-
-        $qnap = new FotoZlecenia_QNAP_Client();
-        if ( ! $qnap->is_configured() ) {
-            wp_send_json_error( array( 'message' => __( 'QNAP nie jest skonfigurowany — uzupełnij host/użytkownika/hasło w Ustawienia → QNAP.', 'fotozlecenia' ) ) );
-        }
-        if ( ! $qnap->login() ) {
-            wp_send_json_error( array( 'message' => __( 'Logowanie do QNAP nieudane: ', 'fotozlecenia' ) . $qnap->last_error ) );
-        }
-
-        // Wymuś świeży skan magazynu (np. po dodaniu nowych sesji) — czyści transient.
-        if ( ! empty( $_POST['refresh'] ) ) {
-            $qnap->clear_source_index( FotoZlecenia_Folder_Builder::source_root() );
-        }
-
-        // #3: jeśli zamówienie w grupie pakowania → podgląd całej grupy (jeden numer przy Wykonaj).
-        $member_ids = FotoZlecenia_Folder_Builder::pack_group_members( $order_id );
-        $plans = array();
-        foreach ( $member_ids as $mid ) {
-            $p = FotoZlecenia_Folder_Builder::build_plan( $mid, $qnap ); // bez numeru — nadawany przy execute
-            if ( ! is_wp_error( $p ) ) {
-                $plans[] = $p;
-            }
-        }
-        $qnap->logout();
-        if ( empty( $plans ) ) {
-            wp_send_json_error( array( 'message' => __( 'Nie udało się zbudować planu.', 'fotozlecenia' ) ) );
-        }
-        wp_send_json_success( array(
-            'is_group' => count( $member_ids ) > 1,
-            'members'  => $member_ids,
-            'plans'    => $plans,
-        ) );
-    }
-
-    /**
-     * Wykonaj plan: utwórz foldery + skopiuj + przemianuj pliki na QNAP.
-     */
-    public function ajax_build_execute() {
-        if ( ! current_user_can( 'fotozlecenia_manage_orders' ) ) {
-            wp_send_json_error( array( 'message' => __( 'Brak uprawnień.', 'fotozlecenia' ) ) );
-        }
-        check_ajax_referer( 'fotozlecenia_dashboard', 'nonce' );
-        $order_id = absint( $_POST['order_id'] ?? 0 );
-        if ( ! $order_id ) {
-            wp_send_json_error( array( 'message' => 'Bad request' ) );
-        }
-        @set_time_limit( 0 );
-        ignore_user_abort( true );
-
-        $qnap = new FotoZlecenia_QNAP_Client();
-        if ( ! $qnap->is_configured() ) {
-            wp_send_json_error( array( 'message' => __( 'QNAP nie jest skonfigurowany.', 'fotozlecenia' ) ) );
-        }
-        if ( ! $qnap->login() ) {
-            wp_send_json_error( array( 'message' => __( 'Logowanie do QNAP nieudane: ', 'fotozlecenia' ) . $qnap->last_error ) );
-        }
-
-        $result = FotoZlecenia_Folder_Builder::execute_plan( $order_id, $qnap );
-        $qnap->logout();
-        if ( isset( $result['error'] ) ) {
-            wp_send_json_error( array( 'message' => $result['error'] ) );
-        }
-        wp_send_json_success( $result );
-    }
-
-    /**
      * Grupowe budowanie folderu druku: WSZYSTKIE zaznaczone zamówienia pod JEDNYM numerem
      * (jeden folder akcji), pogrupowane po formacie odbitki. Jedno logowanie + jeden skan.
      */
@@ -180,10 +100,10 @@ class FotoZlecenia_Orders_Dashboard {
         if ( ! $qnap->login() ) {
             wp_send_json_error( array( 'message' => __( 'Logowanie do QNAP: ', 'fotozlecenia' ) . $qnap->last_error ) );
         }
-        // Pre-skan raz (cache) — build_plan każdego zlecenia użyje gotowego indeksu.
-        $qnap->index_source_files( FotoZlecenia_Folder_Builder::source_root() );
+        // 2.16.0: spis magazynu zapamiętany bez limitu wieku — pełny skan tylko gdy pliku brakuje, a spis jest stary.
+        FotoZlecenia_Druk_Sprawdzenie_Panel::plany( $qnap, $ids );
 
-        $res = FotoZlecenia_Folder_Builder::execute_bulk( $ids, $qnap );
+        $res = FotoZlecenia_Folder_Builder::execute_bulk( $ids, $qnap, FotoZlecenia_Galerie_Druk::kontekst_dla( $gal ) );
         $qnap->logout();
         if ( isset( $res['error'] ) ) {
             wp_send_json_error( array( 'message' => $res['error'] ) );
@@ -208,6 +128,8 @@ class FotoZlecenia_Orders_Dashboard {
             'created_dirs' => (int) $res['created_dirs'],
             'base_path'    => $res['base_path'],
         );
+        // 2.16.0: które pliki nie weszły do paczki (wcześniej sama liczba błędów).
+        $out['bledy_lista'] = null === $res ? array() : FotoZlecenia_Druk_Sprawdzenie::bledy_z_wynikow( (array) $res['results'] );
         $g = empty( $gal ) ? null : FotoZlecenia_Lista_Galerie::zbuduj( $gal, $batch );
         if ( is_wp_error( $g ) && null === $res ) {
             wp_send_json_error( array( 'message' => $g->get_error_message() ) );
@@ -221,6 +143,7 @@ class FotoZlecenia_Orders_Dashboard {
             $out['orders']      += $g['orders'];
             $out['copied']      += $g['copied'];
             $out['errors']      += $g['errors'];
+            $out['bledy_lista']  = array_merge( $out['bledy_lista'], (array) ( $g['bledy_lista'] ?? array() ) );
         }
         wp_send_json_success( $out );
     }
@@ -256,7 +179,7 @@ class FotoZlecenia_Orders_Dashboard {
         if ( ! $qnap->login() ) {
             wp_send_json_error( array( 'message' => __( 'Logowanie do QNAP: ', 'fotozlecenia' ) . $qnap->last_error ) );
         }
-        $qnap->index_source_files( FotoZlecenia_Folder_Builder::source_root() );
+        FotoZlecenia_Druk_Sprawdzenie_Panel::plany( $qnap, $ids ); // 2.16.0: jak przy nowej paczce.
 
         $res = FotoZlecenia_Folder_Builder::execute_into_batch( $ids, $batch_number, $qnap );
         $qnap->logout();
@@ -522,6 +445,7 @@ class FotoZlecenia_Orders_Dashboard {
                 <button type="button" class="button button-link-delete" id="pjo-usun" data-fz-usun>🗑 <?php _e( 'Usuń zaznaczone', 'fotozlecenia' ); ?></button>
                 <span id="pjo-pack-result" style="margin-left:8px;font-size:12px;"></span>
             </div>
+            <div id="pjo-druk-sprawdzenie" class="pjo-druk-sprawdzenie" data-fz-druk-stan="" style="display:none;"></div>
             <?php endif; ?>
 
             <?php
@@ -578,6 +502,7 @@ class FotoZlecenia_Orders_Dashboard {
         if ( ! $is_worker ) {
             FotoZlecenia_Wiadomosci_Panel::skrypt(); // 2.7.0: wiadomości do klienta w rozwiniętym wierszu.
             FotoZlecenia_Zamowienie_Reczne_Widok::skrypt(); // 2.15.0: okno zamówienia spoza sklepu.
+            FotoZlecenia_Druk_Sprawdzenie_Panel::skrypt(); // 2.16.0: sprawdzenie przed budowaniem paczki druku.
         }
         ?>
 
@@ -604,17 +529,12 @@ class FotoZlecenia_Orders_Dashboard {
         .pjo-line-item .extras { color:#555; font-size:12px; }
         .pjo-line-item .cats { color:#888; font-size:11px; font-style:italic; }
         .pjo-built-flag { cursor:help; }
-        .pjo-build-row td { background:#f3f8ff !important; padding:0 !important; }
-        .pjo-build-content { padding:12px 20px; }
-        .pjo-build-content h4 { margin:0 0 8px; }
+        .pjo-druk-sprawdzenie { background:#f3f8ff; border:1px solid #c3d9f1; padding:12px 16px; margin:10px 0; border-radius:4px; font-size:12px; }
         .pjo-build-meta { font-size:12px; color:#555; margin-bottom:10px; }
         .pjo-build-meta code { background:#fff; border:1px solid #d6e4f5; padding:1px 5px; border-radius:3px; }
         table.pjo-build-table { width:100%; border-collapse:collapse; font-size:12px; background:#fff; }
         table.pjo-build-table th, table.pjo-build-table td { border:1px solid #e0e6ed; padding:5px 8px; text-align:left; vertical-align:top; }
         table.pjo-build-table th { background:#eef4fb; }
-        table.pjo-build-table tr.row-missing td { background:#fff5f5; }
-        table.pjo-build-table tr.row-skip td { background:#f6f6f6; color:#888; }
-        .pjo-build-target { font-family:Consolas,Monaco,monospace; font-size:11px; color:#1a4d80; }
         .pjo-build-actions { margin-top:12px; display:flex; gap:10px; align-items:center; }
         .pjo-warn { background:#fff8e5; border:1px solid #f0d48a; padding:6px 10px; border-radius:4px; font-size:12px; margin-bottom:8px; }
         .pjo-st-ok { color:#1a7f37; font-weight:bold; }
@@ -787,59 +707,8 @@ class FotoZlecenia_Orders_Dashboard {
                 refreshPackBar();
             });
 
-            // Grupowe budowanie folderów druku (jedno logowanie + jeden skan na całą paczkę)
-            if (packBuildBtn) packBuildBtn.addEventListener('click', function() {
-                var b = selectedBuild();
-                var n = b.woo.length + b.galeria.length;
-                if (n < 1) return;
-                if (!confirm('Zbudować JEDEN folder druku na QNAP dla ' + n + ' zaznaczonych zamówień?\nWszystkie trafią pod jeden numer wydruku, pogrupowane po formacie odbitki.')) return;
-                var res = document.getElementById('pjo-pack-result');
-                packBuildBtn.disabled = true; res.textContent = '⏳ Buduję jeden folder akcji (jeden skan magazynu na całość)…';
-                var fd = new FormData();
-                fd.append('action', 'fotozlecenia_build_bulk');
-                fd.append('nonce', nonce);
-                appendBuild(fd, b);
-                fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                    .then(function(r){ return r.json(); })
-                    .then(function(j){
-                        packBuildBtn.disabled = false;
-                        if (!j.success) { res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
-                        var d = j.data;
-                        var errs = d.errors ? ' · <span class="pjo-st-error">błędy: ' + d.errors + (d.galeria_blad ? ' (galerie: ' + esc(d.galeria_blad) + ')' : '') + '</span>' : '';
-                        res.innerHTML = '✅ Wydruk <strong>' + esc(d.batch_number) + '</strong> — ' + d.orders + ' zam., skopiowano <strong>' + d.copied + '</strong> do <code>' + esc(d.base_path) + '</code>' + errs + ' — odświeżam…';
-                        setTimeout(function(){ location.reload(); }, 1600);
-                    })
-                    .catch(function(e){ packBuildBtn.disabled = false; res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
-            });
-            // Dodaj zaznaczone do ISTNIEJĄCEGO folderu wydruku (numeru z dropdownu)
-            var packAppendBtn = document.getElementById('pjo-pack-append');
-            var appendSelect = document.getElementById('pjo-append-batch');
-            if (packAppendBtn) packAppendBtn.addEventListener('click', function() {
-                var b = selectedBuild();
-                var n = b.woo.length + b.galeria.length;
-                var batch = appendSelect ? appendSelect.value : '';
-                if (n < 1) { alert('Najpierw zaznacz zamówienia.'); return; }
-                if (!batch) { alert('Wybierz istniejący folder wydruku z listy.'); return; }
-                if (!confirm('Dodać ' + n + ' zaznaczonych zamówień do istniejącego folderu ' + batch + '?\nPliki trafią do tych samych podfolderów formatu — bez nowego numeru.')) return;
-                var res = document.getElementById('pjo-pack-result');
-                packAppendBtn.disabled = true; res.textContent = '⏳ Dodaję do ' + batch + '…';
-                var fd = new FormData();
-                fd.append('action', 'fotozlecenia_build_append');
-                fd.append('nonce', nonce);
-                fd.append('batch_number', batch);
-                appendBuild(fd, b);
-                fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                    .then(function(r){ return r.json(); })
-                    .then(function(j){
-                        packAppendBtn.disabled = false;
-                        if (!j.success) { res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
-                        var d = j.data;
-                        var errs = d.errors ? ' · <span class="pjo-st-error">błędy: ' + d.errors + (d.galeria_blad ? ' (galerie: ' + esc(d.galeria_blad) + ')' : '') + '</span>' : '';
-                        res.innerHTML = '✅ Dopisano do <strong>' + esc(d.batch_number) + '</strong> — ' + d.orders + ' zam., skopiowano <strong>' + d.copied + '</strong> do <code>' + esc(d.base_path) + '</code>' + errs + ' — odświeżam…';
-                        setTimeout(function(){ location.reload(); }, 1600);
-                    })
-                    .catch(function(e){ packAppendBtn.disabled = false; res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
-            });
+            // 2.16.0: „Zbuduj NOWY folder druku” i „Dodaj” obsługuje FotoZlecenia_Druk_Sprawdzenie_Panel::skrypt():
+            // najpierw sprawdzenie plików, potem „Buduj” albo „Anuluj”.
 
             var packLinkBtn = document.getElementById('pjo-pack-link');
             if (packLinkBtn) packLinkBtn.addEventListener('click', function() {
@@ -917,121 +786,6 @@ class FotoZlecenia_Orders_Dashboard {
                     .then(function(j){ if (j.success) location.reload(); else alert('Błąd'); });
             });
 
-            // ===== Folder Builder (Faza C) =====
-
-            function renderPlanTable(plan) {
-                var html = '';
-                if (plan._multi) html += '<div style="margin:10px 0 4px;font-weight:bold;">📦 Zamówienie #' + esc(plan.order_no) + ' — sezon <code>' + esc(plan.season || '—') + '</code></div>';
-                var okCount = 0, missCount = 0, skipCount = 0;
-                html += '<table class="pjo-build-table"><thead><tr><th>Plik (produkt)</th><th>Typ</th><th>Rozmiar</th><th>Il.</th><th>Status źródła</th><th>Nazwa docelowa</th></tr></thead><tbody>';
-                (plan.items || []).forEach(function(it) {
-                    var cls = '', st = '';
-                    if (it.skip) { cls = 'row-skip'; st = '<span class="pjo-st-skip">— ' + esc(it.reason) + '</span>'; skipCount++; }
-                    else if (it.source_found === true) { st = '<span class="pjo-st-ok">✓ ' + esc(it.source_dir) + '</span>'; okCount++; }
-                    else if (it.source_found === false) { cls = 'row-missing'; st = '<span class="pjo-st-missing">✗ ' + esc(it.reason || 'brak') + '</span>'; missCount++; }
-                    else { st = '—'; }
-                    html += '<tr class="' + cls + '">';
-                    html += '<td>' + esc(it.source_name) + '</td>';
-                    html += '<td>' + esc(it.type || '—') + '</td>';
-                    html += '<td>' + esc(it.size_raw || '—') + '</td>';
-                    html += '<td>' + esc(it.qty) + '</td>';
-                    html += '<td>' + st + '</td>';
-                    html += '<td><span class="pjo-build-target">' + (it.target_dir ? esc(it.target_dir) + '/' : '') + esc(it.target_filename || it.target_base || '') + '</span></td>';
-                    html += '</tr>';
-                });
-                html += '</tbody></table>';
-                return { html: html, ok: okCount, miss: missCount, skip: skipCount };
-            }
-
-            function renderPlan(box, data) {
-                var orderId = box.getAttribute('data-order');
-                var plans = data.plans || [];
-                var first = plans[0] || {};
-                var multi = !!data.is_group && plans.length > 1;
-                var totalOk = 0, totalMiss = 0, totalSkip = 0, tableHtml = '';
-                var allWarn = [];
-
-                plans.forEach(function(p) {
-                    p._multi = multi;
-                    (p.warnings || []).forEach(function(w){ if (allWarn.indexOf(w) < 0) allWarn.push(w); });
-                    var r = renderPlanTable(p);
-                    tableHtml += r.html;
-                    totalOk += r.ok; totalMiss += r.miss; totalSkip += r.skip;
-                });
-
-                var html = '<h4>🗂 Plan druku' + (multi ? ' — grupa pakowania (' + plans.length + ' zamówień)' : ' — zamówienie #' + esc(first.order_no)) + '</h4>';
-                html += '<div class="pjo-build-meta">Cel: <code>' + esc(first.build_root) + '/{NUMER_WYDRUKU}</code> · Źródło: <code>' + esc(first.source_root) + '</code>';
-                if (first.indexed != null) html += ' · Zindeksowano plików: <strong>' + first.indexed + '</strong> <span style="color:#888;">(cache 15 min)</span>';
-                html += ' <button class="button button-small pjo-build-refresh" data-order="' + orderId + '" title="Przeskanuj magazyn od nowa (po dodaniu nowych sesji)">🔄 Odśwież indeks</button>';
-                html += '</div>';
-                if (multi) html += '<div class="pjo-warn">📦 Zamówienia połączone w grupę pakowania — „Wykonaj" zbuduje wszystkie pod JEDNYM numerem wydruku i spakuje do jednej koperty.</div>';
-                allWarn.forEach(function(w){ html += '<div class="pjo-warn">⚠ ' + esc(w) + '</div>'; });
-
-                html += tableHtml;
-
-                html += '<div class="pjo-build-actions" style="flex-wrap:wrap;">';
-                if (totalOk > 0) {
-                    html += '<button class="button button-primary pjo-build-select" data-order="' + orderId + '">✓ Zaznacz do druku</button>';
-                    html += '<span class="pjo-warn" style="margin:0;">To tylko <strong>podgląd</strong>. Budowanie odbywa się <strong>zbiorczo → jeden folder</strong>: zaznacz zamówienia i u góry kliknij <strong>„🗂 Zbuduj NOWY folder druku"</strong> (np. <code>26Z…</code>) albo <strong>„➕ Dodaj"</strong> do istniejącego.</span>';
-                } else {
-                    html += '<em>Brak plików gotowych do skopiowania (sprawdź dopasowanie nazw / magazyn źródłowy).</em>';
-                }
-                html += '<span style="font-size:12px;color:#555;">Gotowe: <strong class="pjo-st-ok">' + totalOk + '</strong> · Brak źródła: <strong class="pjo-st-missing">' + totalMiss + '</strong> · Pominięte: <strong>' + totalSkip + '</strong></span>';
-                html += '</div>';
-                box.innerHTML = html;
-            }
-
-            function loadBuildPreview(orderId, box, refresh) {
-                box.innerHTML = refresh
-                    ? '⏳ Skanuję magazyn od nowa…'
-                    : '⏳ Łączę z QNAP, indeksuję magazyn i buduję plan… (pierwszy raz może chwilę potrwać, potem z cache)';
-                var fd = new FormData();
-                fd.append('action', 'fotozlecenia_build_preview');
-                fd.append('nonce', nonce);
-                fd.append('order_id', orderId);
-                if (refresh) fd.append('refresh', '1');
-                fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                    .then(function(r){ return r.json(); })
-                    .then(function(j) {
-                        if (!j.success) { box.innerHTML = '<div class="pjo-warn">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</div>'; return; }
-                        renderPlan(box, j.data);
-                    })
-                    .catch(function(e){ box.innerHTML = '❌ ' + esc(e.message); });
-            }
-
-            document.querySelectorAll('.pjo-build-btn').forEach(function(btn) {
-                btn.addEventListener('click', function() {
-                    var orderId = btn.getAttribute('data-order');
-                    var row = document.getElementById('pjo-build-' + orderId);
-                    var box = row.querySelector('.pjo-build-content');
-                    if (row.style.display === 'table-row') { row.style.display = 'none'; return; }
-                    row.style.display = 'table-row';
-                    loadBuildPreview(orderId, box, false);
-                });
-            });
-
-            // „Zaznacz do druku" z podglądu pojedynczego zamówienia → odhacz checkbox + pokaż pasek zbiorczy
-            document.addEventListener('click', function(e) {
-                var b = e.target.closest ? e.target.closest('.pjo-build-select') : null;
-                if (!b) return;
-                var orderId = b.getAttribute('data-order');
-                var cb = document.querySelector('.pjo-pack-cb[value="' + orderId + '"]');
-                if (cb) { cb.checked = true; refreshPackBar(); }
-                b.textContent = '✓ Zaznaczone';
-                b.disabled = true;
-                if (packBar) packBar.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            });
-
-            // Odśwież indeks magazynu (delegacja — przycisk renderowany dynamicznie)
-            document.addEventListener('click', function(e) {
-                var b = e.target.closest ? e.target.closest('.pjo-build-refresh') : null;
-                if (!b) return;
-                var orderId = b.getAttribute('data-order');
-                var row = document.getElementById('pjo-build-' + orderId);
-                if (!row) return;
-                loadBuildPreview(orderId, row.querySelector('.pjo-build-content'), true);
-            });
-
             // Nadanie dostępu do plików (FotoDostęp / Photo Access) — przycisk per zamówienie; obsługa: FotoZlecenia_Zamowienie_Reczne_Panel.
             document.querySelectorAll('.pjo-regrant-btn').forEach(function(btn) {
                 btn.addEventListener('click', function() {
@@ -1058,30 +812,6 @@ class FotoZlecenia_Orders_Dashboard {
                 });
             });
 
-            // Execute (delegacja — przycisk renderowany dynamicznie)
-            document.addEventListener('click', function(e) {
-                var b = e.target.closest ? e.target.closest('.pjo-build-exec') : null;
-                if (!b) return;
-                var orderId = b.getAttribute('data-order');
-                if (!confirm('Skopiować i przemianować pliki na QNAP wg planu? Operacja tworzy foldery i kopiuje pliki w magazynie druku.')) return;
-                var resultSpan = b.parentNode.querySelector('.pjo-build-exec-result');
-                b.disabled = true; b.textContent = '⏳ Kopiuję na QNAP…';
-                var fd = new FormData();
-                fd.append('action', 'fotozlecenia_build_execute');
-                fd.append('nonce', nonce);
-                fd.append('order_id', orderId);
-                fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                    .then(function(r){ return r.json(); })
-                    .then(function(j) {
-                        b.disabled = false;
-                        if (!j.success) { b.textContent = '▶ Wykonaj na QNAP'; if (resultSpan) resultSpan.innerHTML = ' <span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
-                        var d = j.data;
-                        b.textContent = '✅ Wydruk ' + esc(d.batch_number);
-                        var errs = (d.errors && d.errors.length) ? ' · <span class="pjo-st-error">błędy: ' + d.errors.length + '</span>' : '';
-                        if (resultSpan) resultSpan.innerHTML = ' Nr wydruku: <strong>' + esc(d.batch_number) + '</strong> · skopiowano <strong>' + d.copied + '</strong>, folderów: ' + d.created_dirs + errs + ' → <code>' + esc(d.base_path) + '</code>';
-                    })
-                    .catch(function(e){ b.disabled = false; b.textContent = '▶ Wykonaj na QNAP'; if (resultSpan) resultSpan.innerHTML = ' <span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
-            });
         })();
         </script>
         <?php
@@ -1264,7 +994,9 @@ class FotoZlecenia_Orders_Dashboard {
             <td style="white-space:nowrap;">
                 <a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>" target="_blank" class="button button-small" title="<?php esc_attr_e( 'Edytuj w WooCommerce', 'fotozlecenia' ); ?>">↗</a>
                 <?php if ( ! $is_worker ) : ?>
-                    <button class="button button-small pjo-build-btn" data-order="<?php echo esc_attr( $oid ); ?>" title="<?php esc_attr_e( 'Podgląd planu druku (budowanie zbiorczo → jeden folder, u góry)', 'fotozlecenia' ); ?>">🗂</button>
+                    <?php if ( $is_manual ) : // 2.16.0: poprawka zamówienia spoza sklepu bez kasowania. ?>
+                        <button type="button" class="button button-small" data-fz-edytuj="<?php echo esc_attr( $oid ); ?>" title="<?php esc_attr_e( 'Popraw zamówienie spoza sklepu: dane klienta, zdjęcia, format, ilość', 'fotozlecenia' ); ?>">✏️</button>
+                    <?php endif; ?>
                     <button class="button button-small pjo-regrant-btn" data-order="<?php echo esc_attr( $oid ); ?>" title="<?php esc_attr_e( 'Nadaj dostęp do plików zamówienia (zdjęcia cyfrowe, pliki RAW) — klient dostaje maila z linkiem', 'fotozlecenia' ); ?>">🔓</button>
                     <?php echo FotoZlecenia_Wiadomosci_Panel::przycisk( (string) $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
                 <?php endif; ?>
@@ -1286,13 +1018,6 @@ class FotoZlecenia_Orders_Dashboard {
                 <?php echo $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'woo', $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
             </td>
         </tr>
-        <?php if ( ! $is_worker ) : ?>
-        <tr id="pjo-build-<?php echo esc_attr( $oid ); ?>" class="pjo-build-row" style="display:none;">
-            <td colspan="11">
-                <div class="pjo-build-content" data-order="<?php echo esc_attr( $oid ); ?>"></div>
-            </td>
-        </tr>
-        <?php endif; ?>
         <?php
     }
 

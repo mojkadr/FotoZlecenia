@@ -112,6 +112,7 @@ class FotoZlecenia_Plugin {
         // Zamówienia z galerii FotoWyboru (2.1.0) — kontrakt FotoWyboru, kopia połączeniem FotoPanelu z NAS-em.
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-galerie.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-galerie-druk.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-druk-sprawdzenie.php'; // 2.16.0: sprawdzenie przed budowaniem paczki druku
 
         // Wspólna lista zamówień i miniatury z NAS-a (2.4.0).
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-lista.php';
@@ -143,6 +144,9 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-strona.php'; // 2.15.0: wspólne stronicowanie listy
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-panel.php'; // 2.15.0: zamówienie spoza sklepu — zapis, wydanie
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-widok.php'; // …okno i skrypt
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-zapis.php'; // 2.16.0: …zapis w WooCommerce, klucz jednorazowy
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-edycja.php'; // 2.16.0: …poprawka zamówienia (✏️)
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-druk-sprawdzenie-panel.php'; // 2.16.0: …żądanie i skrypt paska „Zaznaczone”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-orders-dashboard.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-galerie-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-galerie.php';
@@ -237,6 +241,8 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Settings::get_instance();
             FotoZlecenia_Orders_Dashboard::get_instance();
             FotoZlecenia_Zamowienie_Reczne_Panel::boot();
+            FotoZlecenia_Zamowienie_Reczne_Edycja::boot();
+            FotoZlecenia_Druk_Sprawdzenie_Panel::boot();
             FotoZlecenia_Galerie_Page::get_instance();
             FotoZlecenia_Miniatury::boot();
             FotoZlecenia_Usuwanie::boot();

@@ -110,7 +110,10 @@ class FotoZlecenia_Folder_Builder {
         $season = key( $season_votes );
         if ( ! $season ) {
             $season = '';
-            $warnings[] = __( 'Nie udało się wykryć sezonu z kategorii produktów — sprawdź hierarchię product_cat.', 'fotozlecenia' );
+            // 2.16.0: zamówienie spoza sklepu nie ma produktów — sezon do numeru paczki bierze się z folderu zdjęcia.
+            if ( 'yes' !== $order->get_meta( '_pjo_manual_order' ) ) {
+                $warnings[] = __( 'Nie udało się wykryć sezonu z kategorii produktów — sprawdź hierarchię product_cat.', 'fotozlecenia' );
+            }
         }
         // Diagnostyka magazynu źródłowego — żeby "0 plików" nie było ciche.
         if ( is_array( $source_index ) ) {
@@ -205,67 +208,6 @@ class FotoZlecenia_Folder_Builder {
     }
 
     /**
-     * Wykonaj plan na QNAP: nadaj numer wydruku, utwórz foldery, skopiuj i przemianuj pliki.
-     * Buduje CAŁĄ grupę pakowania (jeśli zamówienie do niej należy) pod jednym numerem.
-     *
-     * @return array {batch_number, copied, created_dirs, errors, base_path, orders, results}
-     */
-    public static function execute_plan( $order_id, FotoZlecenia_QNAP_Client $qnap ) {
-        // #3: jeśli zamówienie jest w grupie pakowania → budujemy wszystkich członków razem.
-        $member_ids = self::pack_group_members( $order_id );
-
-        // #4: numer wydruku z kontekstu (dominujący klient/sezon/rok grupy).
-        $ctx = self::resolve_order_context( $member_ids[0] );
-        $num = FotoZlecenia_Print_Batch::generate_number( $ctx['client'], $ctx['season'], $ctx['year'] );
-        $batch_number = $num['number'];
-
-        $results = array();
-        $copied = 0;
-        $errors = array();
-        $made_dirs = array();
-        $build_root = '';
-
-        foreach ( $member_ids as $mid ) {
-            $plan = self::build_plan( $mid, $qnap, $batch_number );
-            if ( is_wp_error( $plan ) ) {
-                $results[] = array( 'name' => '#' . $mid, 'status' => 'error', 'msg' => $plan->get_error_message() );
-                $errors[] = '#' . $mid;
-                continue;
-            }
-            $build_root = $plan['build_root'];
-            $copied += self::process_plan_items( $qnap, $plan, $made_dirs, $results, $errors );
-
-            // Zapisz ścieżkę (folder paczki wydruku) + stempel numeru przy każdym zamówieniu.
-            self::save_order_folder_path( $mid, $build_root );
-            self::stamp_print_batch( $mid, $batch_number );
-        }
-
-        // Rekord wydruku (jeśli cokolwiek skopiowano albo żeby zarezerwować numer).
-        if ( $copied > 0 ) {
-            FotoZlecenia_Print_Batch::save( array(
-                'number'          => $batch_number,
-                'client_initials' => $num['client_initials'],
-                'season_letter'   => $num['season_letter'],
-                'year2'           => $num['year2'],
-                'qnap_path'       => $build_root,
-                'order_ids'       => $member_ids,
-                'file_count'      => $copied,
-                'status'          => empty( $errors ) ? 'built' : 'partial',
-            ) );
-        }
-
-        return array(
-            'batch_number' => $batch_number,
-            'copied'       => $copied,
-            'created_dirs' => count( $made_dirs ),
-            'errors'       => $errors,
-            'base_path'    => $build_root,
-            'orders'       => $member_ids,
-            'results'      => $results,
-        );
-    }
-
-    /**
      * GRUPOWE budowanie: WSZYSTKIE zaznaczone zamówienia trafiają pod JEDEN numer wydruku
      * (jeden folder akcji), pogrupowane po {Typ}/{Rozmiar}. Wchodząc w folder formatu
      * (np. 15x23) masz wszystkie zdjęcia do druku z wielu zamówień razem.
@@ -273,14 +215,15 @@ class FotoZlecenia_Folder_Builder {
      * @param int[] $order_ids
      * @return array {batch_number, copied, created_dirs, errors, base_path, orders, results}
      */
-    public static function execute_bulk( array $order_ids, FotoZlecenia_QNAP_Client $qnap ) {
+    public static function execute_bulk( array $order_ids, FotoZlecenia_QNAP_Client $qnap, array $zapas = array() ) {
         $order_ids = self::expand_with_pack_groups( $order_ids );
         if ( empty( $order_ids ) ) {
             return array( 'error' => __( 'Brak zamówień.', 'fotozlecenia' ) );
         }
 
-        // JEDEN numer dla całej akcji — kontekst zagregowany z całego zaznaczenia.
-        $ctx = self::aggregate_context( $order_ids );
+        // JEDEN numer dla całej akcji — kontekst zagregowany z całego zaznaczenia. 2.16.0: zamówienia spoza sklepu
+        // dają kontekst z folderu zdjęcia, a gdy i tego brak — `$zapas` (zamówienia z galerii w tej samej paczce).
+        $ctx = self::kontekst_paczki( $order_ids, $qnap, $zapas );
         $num = FotoZlecenia_Print_Batch::generate_number( $ctx['client'], $ctx['season'], $ctx['year'] );
         $batch_number = $num['number'];
 
@@ -446,14 +389,44 @@ class FotoZlecenia_Folder_Builder {
     }
 
     /**
+     * Kontekst numeru paczki (2.16.0): z produktów, dla zamówień spoza sklepu z folderu zdjęcia w magazynie,
+     * a gdy i tego brak — `$zapas` (zamówienia z galerii w tej samej paczce).
+     *
+     * @param int[] $order_ids
+     * @return array{client: string, season: string, year: string}
+     */
+    public static function kontekst_paczki( array $order_ids, FotoZlecenia_QNAP_Client $qnap, array $zapas = array() ) {
+        $ctx = self::aggregate_context( self::expand_with_pack_groups( $order_ids ), $qnap );
+        return '' === $ctx['client'] && isset( $zapas['client'], $zapas['season'], $zapas['year'] ) ? $zapas : $ctx;
+    }
+
+    /**
+     * Plany wszystkich zamówień paczki, z grupami pakowania (2.16.0) — do sprawdzenia przed budowaniem.
+     *
+     * @param int[] $order_ids
+     * @return array<int, array|WP_Error>
+     */
+    public static function plany_paczki( array $order_ids, FotoZlecenia_QNAP_Client $qnap ) {
+        $out = array();
+        foreach ( self::expand_with_pack_groups( $order_ids ) as $oid ) {
+            $out[ $oid ] = self::build_plan( $oid, $qnap );
+        }
+        return $out;
+    }
+
+    /**
      * Zagreguj kontekst (dominujący klient/sezon/rok) z wielu zamówień — do numeru bulk.
      */
-    private static function aggregate_context( array $order_ids ) {
+    private static function aggregate_context( array $order_ids, $qnap = null ) {
         $client = array();
         $season = array();
         $year = array();
         foreach ( $order_ids as $oid ) {
             $c = self::resolve_order_context( $oid );
+            if ( '' === $c['client'] && $qnap instanceof FotoZlecenia_QNAP_Client ) {
+                $plan = self::build_plan( $oid, $qnap ); // Spis magazynu jest już w pamięci żądania.
+                $c    = is_wp_error( $plan ) ? $c : FotoZlecenia_Druk_Sprawdzenie::kontekst_z_planu( $plan );
+            }
             if ( $c['client'] !== '' ) {
                 $client[ $c['client'] ] = ( $client[ $c['client'] ] ?? 0 ) + 1;
             }

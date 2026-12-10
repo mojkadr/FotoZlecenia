@@ -72,6 +72,20 @@ class FotoZlecenia_Galerie_Druk {
     /* ---------------------------------------------------------------- WordPress */
 
     /**
+     * Kontekst numeru z zaznaczonych zamówień z galerii (2.16.0) — zapas dla paczki mieszanej, gdy zamówienia
+     * sklepu i spoza sklepu go nie dają. Brak opłaconych albo FotoWyboru → pusta tablica.
+     *
+     * @param int[] $ids
+     */
+    public static function kontekst_dla( array $ids ) {
+        if ( array() === $ids ) {
+            return array();
+        }
+        $zamowienia = FotoZlecenia_Galerie::zamowienia( array( 'ids' => $ids, 'status' => 'paid', 'limit' => count( $ids ) ) );
+        return is_wp_error( $zamowienia ) || array() === $zamowienia ? array() : self::kontekst( $zamowienia );
+    }
+
+    /**
      * Buduje paczkę z opłaconych zamówień z galerii (nowy numer albo dopisanie do istniejącego).
      *
      * @param int[]       $ids

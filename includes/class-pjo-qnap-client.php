@@ -499,6 +499,24 @@ class FotoZlecenia_QNAP_Client {
     }
 
     /**
+     * Spis magazynu dla paczki druku (2.16.0): zapamiętany bez względu na wiek, `$swiezy` wymusza pełny skan
+     * (ponad minuta przy kilku tysiącach plików). Zostaje w pamięci żądania, więc build_plan() kolejnych zamówień
+     * nie skanuje magazynu drugi raz.
+     */
+    public function przygotuj_spis( $root, $swiezy = false ) {
+        $map = $swiezy ? $this->index_source_files( $root, true ) : $this->cached_or_build_index( $root );
+        $this->index_cache[ $root ] = $map;
+        return $map;
+    }
+
+    /** Wiek zapisanego spisu magazynu w sekundach; null, gdy spisu nie ma na dysku. */
+    public function wiek_spisu( $root ) {
+        $file = $this->index_cache_file( $root );
+        clearstatcache( true, $file );
+        return is_readable( $file ) ? max( 0, time() - (int) filemtime( $file ) ) : null;
+    }
+
+    /**
      * Pobranie jednego pliku z NAS-a prosto na dysk (bez trzymania 26 MB w pamięci). Sukces = HTTP 200 i niepusty
      * plik; czy to obraz, sprawdza dopiero edytor obrazów (NAS potrafi oddać JSON z błędem i kodem 200).
      */
