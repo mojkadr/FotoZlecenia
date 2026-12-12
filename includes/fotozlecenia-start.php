@@ -131,6 +131,13 @@ class FotoZlecenia_Plugin {
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-mime.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-imap.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-odpowiedzi.php';
+        // Dokumenty sprzedaży z Kwitka (2.18.0) — wpłata i WP-Cron działają poza kokpitem.
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-kwitek.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-dokumenty.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-dokumenty-dane.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-dokumenty-baza.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-dokumenty-mail.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-dokumenty-kolejka.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja-urzadzenia.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-aplikacja-api.php';
@@ -158,6 +165,8 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-duble-panel.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-wiadomosci-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-odpowiedzi-panel.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-kwitek-panel.php'; // 2.18.0: …ustawienia połączenia
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-dokumenty-panel.php'; // …dokumenty przy zamówieniu
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-aplikacja-admin.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-konto.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-konto-page.php';
@@ -176,6 +185,7 @@ class FotoZlecenia_Plugin {
         FotoZlecenia_Aplikacja_Api::boot(); // 2.8.0: aplikacja na telefon — API i strona działają też poza kokpitem.
         FotoZlecenia_Aplikacja_Zlecenia_Api::boot(); // 2.14.0: pakowanie ze zdjęciami i wiadomości w aplikacji.
         FotoZlecenia_Odpowiedzi::boot(); // 2.12.0: odpowiedzi klientów z Gmaila (WP-Cron co 10 minut).
+        FotoZlecenia_Dokumenty_Kolejka::boot(); // 2.18.0: wpłata → dokument z Kwitka → mail z PDF-em.
         add_action( 'plugins_loaded', array( $this, 'check_requirements' ) );
         add_action( 'plugins_loaded', array( $this, 'init_admin_modules' ) );
         add_action( 'plugins_loaded', array( $this, 'maybe_upgrade_db' ) );
@@ -255,6 +265,7 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Usuwanie::boot();
             FotoZlecenia_Duble_Panel::boot();
             FotoZlecenia_Wiadomosci_Panel::boot();
+            FotoZlecenia_Dokumenty_Panel::boot();
             FotoZlecenia_Aplikacja_Admin::boot();
             FotoZlecenia_Konto_Page::boot();
             FotoZlecenia_Archiwum_Page::get_instance();

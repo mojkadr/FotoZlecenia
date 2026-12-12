@@ -457,7 +457,20 @@ class FotoZlecenia_Orders_Dashboard {
             }
             ?>
 
-            <?php $this->render_pagination( $f, $total_pages, $total ); ?>
+            <?php
+            if ( ! $is_worker ) { // 2.18.0: dokumenty sprzedaży całej strony naraz.
+                $ids = array( 'galeria' => array(), 'woo' => array() );
+                foreach ( $wiersze as $w ) {
+                    if ( 'galeria' !== $w['typ'] ) {
+                        $ids['woo'][] = $w['dane']->get_id();
+                    } elseif ( empty( $w['dane']['archiwum'] ) ) {
+                        $ids['galeria'][] = (int) $w['dane']['id'];
+                    }
+                }
+                FotoZlecenia_Dokumenty_Panel::wczytaj( $ids );
+            }
+            $this->render_pagination( $f, $total_pages, $total );
+            ?>
 
             <table class="wp-list-table widefat striped pjo-orders-table">
                 <thead><tr>
@@ -502,6 +515,7 @@ class FotoZlecenia_Orders_Dashboard {
         <?php
         if ( ! $is_worker ) {
             FotoZlecenia_Wiadomosci_Panel::skrypt(); // 2.7.0: wiadomości do klienta w rozwiniętym wierszu.
+            FotoZlecenia_Dokumenty_Panel::skrypt(); // 2.18.0: dokumenty sprzedaży z Kwitka.
             FotoZlecenia_Zamowienie_Reczne_Widok::skrypt(); // 2.15.0: okno zamówienia spoza sklepu.
             FotoZlecenia_Druk_Sprawdzenie_Panel::skrypt(); // 2.16.0: sprawdzenie przed budowaniem paczki druku.
         }
@@ -992,6 +1006,7 @@ class FotoZlecenia_Orders_Dashboard {
                 <?php elseif ( $customer_note && $wants_invoice ) : ?>
                     <span class="pjo-note-badge" title="<?php echo esc_attr( $customer_note ); ?>">📝</span>
                 <?php endif; ?>
+                <?php echo $is_worker ? '' : FotoZlecenia_Dokumenty_Panel::znacznik( 'woo', $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
             </td>
             <td style="white-space:nowrap;">
                 <a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>" target="_blank" class="button button-small" title="<?php esc_attr_e( 'Edytuj w WooCommerce', 'fotozlecenia' ); ?>">↗</a>
@@ -1017,6 +1032,7 @@ class FotoZlecenia_Orders_Dashboard {
                 <?php else : // Zdjęcia z galerii od razu w stronie — pozycje Woo to tylko ceny z cennika. ?>
                     <div class="pjo-line-items-content" data-loaded="1"><?php echo FotoZlecenia_Lista_Galerie::linie_html( $galeria ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?></div>
                 <?php endif; ?>
+                <?php echo $is_worker ? '' : FotoZlecenia_Dokumenty_Panel::panel( 'woo', $oid, ! in_array( $order->get_status(), FotoZlecenia_Dokumenty_Dane::WOO_BEZ_WPLATY, true ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
                 <?php echo $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'woo', $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
             </td>
         </tr>

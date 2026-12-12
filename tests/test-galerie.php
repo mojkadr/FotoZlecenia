@@ -13,15 +13,7 @@ if ( ! function_exists( '__' ) ) {
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( string $n, mixed $d = false ): mixed { return $d; }
 }
-if ( ! function_exists( 'is_wp_error' ) ) {
-	function is_wp_error( mixed $x ): bool { return $x instanceof WP_Error; }
-}
-if ( ! class_exists( 'WP_Error' ) ) {
-	class WP_Error {
-		public function __construct( public string $code = '', public string $message = '' ) {}
-		public function get_error_message(): string { return $this->message; }
-	}
-}
+require_once __DIR__ . '/stubs/wp-error.php';
 require_once __DIR__ . '/../includes/class-pjo-qnap-client.php';
 require_once __DIR__ . '/../includes/class-pjo-folder-builder.php';
 require_once __DIR__ . '/../includes/class-pjo-bank-statement.php';

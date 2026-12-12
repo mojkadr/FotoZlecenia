@@ -280,8 +280,13 @@ class FotoZlecenia_Wiadomosci {
         return $blad ? array( 'ok' => false, 'komunikat' => 'Notatka zapisana w zamówieniu, ale mail nie wyszedł (błąd poczty).' ) : array( 'ok' => true, 'komunikat' => 'Wysłano na ' . $email . '.' );
     }
 
-    private static function wyslij_galerii( $id, $tresc, $email, $autor ) {
+    /** Wpis do historii zamówienia z galerii (wiadomość z panelu albo mail z dokumentem, 2.18.0 — wtedy autor 0). */
+    public static function zapisz( $id, $numer, $email, $tresc, $autor, $ok ) {
         global $wpdb;
+        $wpdb->insert( self::tabela(), array( 'galeria_id' => (int) $id, 'numer' => (string) $numer, 'email' => $email, 'tresc' => $tresc, 'autor' => (int) $autor, 'wyslano' => current_time( 'mysql', true ), 'ok' => $ok ? 1 : 0 ) );
+    }
+
+    private static function wyslij_galerii( $id, $tresc, $email, $autor ) {
         $lista = FotoZlecenia_Galerie::zamowienia( array( 'ids' => array( $id ), 'limit' => 1 ) );
         if ( is_wp_error( $lista ) ) {
             return $lista;
@@ -291,7 +296,7 @@ class FotoZlecenia_Wiadomosci {
         }
         $mail = self::mail_galerii( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), home_url( '/' ), $lista[0]['numer'], $lista[0]['sesja'], $tresc );
         $ok   = wp_mail( $email, $mail['temat'], $mail['html'], self::naglowki( get_option( FotoZlecenia_Odpowiedzi::OPCJA, array() ) ) );
-        $wpdb->insert( self::tabela(), array( 'galeria_id' => $id, 'numer' => (string) $lista[0]['numer'], 'email' => $email, 'tresc' => $tresc, 'autor' => $autor, 'wyslano' => current_time( 'mysql', true ), 'ok' => $ok ? 1 : 0 ) );
+        self::zapisz( $id, $lista[0]['numer'], $email, $tresc, $autor, $ok );
         return $ok ? array( 'ok' => true, 'komunikat' => 'Wysłano na ' . $email . '.' ) : array( 'ok' => false, 'komunikat' => 'Mail nie wyszedł (błąd poczty) — wiadomość jest w historii jako niewysłana. Spróbuj za chwilę jeszcze raz.' );
     }
 }

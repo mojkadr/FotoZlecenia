@@ -31,6 +31,12 @@ aktualizacji). Bez FotoPanelu, i dla pracownika recepcji, który menu FotoPanelu
 hasło) daje FotoPanel → Połączenie z NAS, a tu zostają ścieżki (foldery klientów, magazyn zdjęć, budowanie druku), formaty
 odbitek i numeracja wydruków. Lista zamówień pokazuje metodę płatności z zamówienia (kolumna „Płatność”).
 
+**Dokumenty sprzedaży (2.18.0):** Ustawienia → „Kwitek (dokumenty)” → klucz sklepu z panelu Kwitka. Opłacone zamówienie
+z galerii samo dostaje potwierdzenie sprzedaży (albo fakturę, gdy klient podał w kasie NIP), klient — mail z PDF-em.
+Numer i stan są na liście zamówień, reszta przycisków w rozwiniętym wierszu. Fakturownię podpina się w Kwitku. Kod:
+`FotoZlecenia_Kwitek` (ustawienia i HTTP), `FotoZlecenia_Dokumenty` (treść i reguły), `…_Dane` (zamówienie), `…_Baza`,
+`…_Kolejka` (haki, cron, ponawianie), `…_Mail`, `…_Panel`.
+
 Wtyczka WordPress do organizacji zamówień fotograficznych, kompletacji zdjęć w struktury per zamówienie i generowania raportów księgowych. Zaprojektowana dla studia fotograficznego sprzedającego odbitki przez WooCommerce.
 
 ## Roadmapa modułów
@@ -220,6 +226,17 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   Kontrola negatywna: `wgraj` bez paczki na 2.16.0 → 12 sprawdzeń pada (brak pól w FotoPanelu, brak znaczków
     #   i paska, duble zostają po wpłacie). Wdrożenie: tools/sesje-wdrozenie-fz2170.sh <domena> kopia | wgraj | stan |
     #   duble-wlacz | sprzataj
+    # 2.18.0 — dokumenty z Kwitka. Na prawdziwym Kwitku postawionym lokalnie (osobny schemat bazy, atrapa fakturowni):
+    node tests/kwitek-proba/kwitek.mjs "php -d extension=mbstring"                     # sama kolejka, bez WordPressa
+    node tests/kwitek-proba/kwitek.mjs serwuj 18218 <klucze.json>                      # …i dla stagingu, tunelem:
+    plink -N -R 127.0.0.1:18218:127.0.0.1:18218 …                                      # skasowanie pliku kluczy = koniec
+    wp eval-file ~/dokumenty-staging.php prepare <email A> <email B> <email C>         # wypisuje IDS=A,B,C
+    tests\staging\e2e-zlecenia.ps1 dokumenty <ciasteczka> <zrzuty> ustawienia <klucze.json> [edge|firefox]
+    tests\staging\e2e-zlecenia.ps1 dokumenty <ciasteczka> <zrzuty> wplaty <A,B,C>      # potem: wp cron event run fotozlecenia_dokumenty_teraz
+    tests\staging\e2e-zlecenia.ps1 dokumenty <ciasteczka> <zrzuty> dokumenty <A,B,C>   # potem: … zwrot <email C> calosc, zwrot <email A> czesc, cron
+    tests\staging\e2e-zlecenia.ps1 dokumenty <ciasteczka> <zrzuty> zwroty <A,B,C>      # na końcu: dokumenty-staging.php cleanup
+    #   Zamówienia testu zakłada E2E kasy z repo FotoPanelu (`e2e-kasa.ps1 -Test kupujacy`; B z fakturą, A i C bez).
+    #   Przed `dokumenty` wyłącznie próbna firma — nigdy klucz prawdziwej: numeracja potwierdzeń jest ciągła.
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

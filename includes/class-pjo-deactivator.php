@@ -17,5 +17,7 @@ class FotoZlecenia_Deactivator {
     public static function deactivate() {
         flush_rewrite_rules();
         wp_clear_scheduled_hook( 'fotozlecenia_odpowiedzi' ); // 2.12.0: odczyt odpowiedzi klientów z Gmaila.
+        wp_clear_scheduled_hook( 'fotozlecenia_dokumenty' ); // 2.18.0: dokumenty sprzedaży z Kwitka.
+        wp_clear_scheduled_hook( 'fotozlecenia_dokumenty_teraz' );
     }
 }

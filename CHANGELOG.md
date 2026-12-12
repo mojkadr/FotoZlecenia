@@ -1,5 +1,46 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.18.1] — 2026-12-12 — zwrot części kwoty
+
+### Fixed
+- Zwrot części kwoty w Fluent Carcie nie anuluje już zamówienia z galerii ani linku do plików (poprawka po stronie
+  FotoWyboru 0.2.22). FotoWybór ogłasza taki zwrot osobno (`fotowybor_zwrot_czesciowy`), a FotoZlecenia rozstrzygają
+  od razu, bez ponownego odczytu kasy: wystawiony dokument zostaje z ostrzeżeniem (przy fakturze — o korekcie), dokument
+  jeszcze niewysłany do Kwitka dostaje „nie wystawiono” zamiast cichego anulowania, a dokument w trakcie wystawiania
+  czeka dalej — ponowienie znajdzie go w Kwitku, więc późniejszy zwrot całości go anuluje.
+- Zmiana adresu Kwitka wymaga wklejenia klucza jeszcze raz. Wcześniej zapisany klucz szedł w nagłówku pod nowy adres
+  przy sprawdzaniu połączenia.
+
+### Notes
+- Z FotoWyborem 0.2.21 działa jak 2.18.0 (zwrot części przychodzi jako zwrot i kolejka rozpoznaje go po stanie kasy).
+- Znane ograniczenie: ostrzeżenie o zwrocie trzyma pole błędu dokumentu, więc wysyłka maila (także „Wyślij jeszcze raz”)
+  je nadpisuje. Dokument zwrócony w trakcie wystawiania wychodzi do klienta bez ostrzeżenia w panelu.
+
+## [2.18.0] — 2026-12-11 — dokumenty sprzedaży z Kwitka
+
+### Added
+- **Połączenie z Kwitkiem** (Ustawienia → „Kwitek (dokumenty)”): adres i klucz sklepu z panelu Kwitka (Sklepy → nowy
+  klucz). Klucz jest zapisany szyfrowany i nie wraca na ekran; każdy zapis od razu sprawdza połączenie i pokazuje nazwę
+  firmy. Program księgowy (Fakturownia, inFakt) podpina się w Kwitku — FotoZlecenia z nim nie rozmawiają.
+- **Dokument po wpłacie.** Opłacone zamówienie z galerii (kasa Fluent Cart) dostaje potwierdzenie sprzedaży, a gdy
+  klient podał w kasie dane firmy — fakturę. Dokument idzie do klienta mailem z PDF-em i zostaje w historii wiadomości.
+  Automat obejmuje zamówienia opłacone od chwili podłączenia klucza. Pakiet opłacony z góry i kwota 0 zł — bez dokumentu.
+- **Lista zamówień**: numer dokumentu w kolumnie „Uwagi / FV” (klik = PDF), a w rozwiniętym wierszu stan, „Wyślij jeszcze
+  raz”, „Spróbuj teraz”, „Wystaw potwierdzenie sprzedaży” i „Faktura na firmę (NIP)”. Przyciski działają też dla
+  zamówień WooCommerce i spoza sklepu (jedna pozycja zbiorcza na kwotę zamówienia); tych automat nie rusza.
+- **Zwrot** całości anuluje potwierdzenie w Kwitku; po zwrocie części dokument zostaje, a znaczek ostrzega. Wystawiona
+  faktura wymaga korekty w programie księgowym — znaczek o tym mówi.
+- Pod klientem widać **kupującego** z kasy (FotoWybór 0.2.21, API zleceń 9); w kolumnie „Klient” dalej są dzieci.
+- „Chcę fakturę na firmę” w kasie FotoWyboru — włącznik w tej samej zakładce, domyślnie wyłączony.
+
+### Notes
+- Kasa nie czeka na Kwitka: wpłata dopisuje wiersz do kolejki (`{prefix}fotozlecenia_dokumenty`), resztę robi WP-Cron
+  chwilę po wpłacie i co 10 minut. Gdy Kwitek nie odpowiada, kolejka ponawia po 3, 10, 30, 60, 180 i 360 minutach. Ten sam
+  identyfikator zamówienia nie da drugiego dokumentu, także po zgubionej odpowiedzi.
+- Dane klienta w kolejce: treść zlecenia znika po wystawieniu, adres e-mail po skasowaniu zamówienia.
+- Wymaga FotoWyboru 0.2.21 (API zleceń 9). Ze starszym automat i przyciski dla zamówień z galerii nie działają.
+- Baza 2.6.0: jedna nowa tabela, istniejące bez zmian.
+
 ## [2.17.0] — 2026-12-10 — foldery na NAS-ie w FotoPanelu, duble zamówień sprzątane po wpłacie
 
 ### Changed

@@ -56,6 +56,7 @@ class FotoZlecenia_Settings {
             case 'qnap':    $this->save_qnap(); break;
             case 'labels':  $this->save_labels(); break;
             case 'labs':    $this->save_labs(); break;
+            case 'kwitek': $zapisano = FotoZlecenia_Kwitek_Panel::zapisz(); break; // 2.18.0
             case 'odpowiedzi': $zapisano = FotoZlecenia_Odpowiedzi_Panel::zapisz(); break; // 2.12.0: zły adres albo hasło = nic nie zapisano.
         }
 
@@ -469,6 +470,7 @@ class FotoZlecenia_Settings {
             'labels'  => __( 'Etykiety', 'fotozlecenia' ),
             'labs'    => __( 'Sklepy zewnętrzne', 'fotozlecenia' ),
             'odpowiedzi' => __( 'Odpowiedzi klientów', 'fotozlecenia' ), // 2.12.0
+            'kwitek'  => __( 'Kwitek (dokumenty)', 'fotozlecenia' ), // 2.18.0
         );
         $current = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'company';
         if ( ! isset( $tabs[ $current ] ) ) {
@@ -510,6 +512,10 @@ class FotoZlecenia_Settings {
 
     private function render_tab_odpowiedzi() {
         FotoZlecenia_Odpowiedzi_Panel::formularz();
+    }
+
+    private function render_tab_kwitek() {
+        FotoZlecenia_Kwitek_Panel::formularz();
     }
 
     private function render_tab_company() {

@@ -91,20 +91,28 @@ class FotoZlecenia_Lista_Galerie {
         }
         echo '<td><button class="pjo-expand-btn" data-order="' . esc_attr( $id ) . '" title="' . esc_attr__( 'Pokaż zdjęcia zamówienia', 'fotozlecenia' ) . '">+</button></td>';
         echo '<td>' . esc_html( get_date_from_gmt( $z['utworzone'], 'Y-m-d' ) ) . '</td><td>#' . esc_html( $z['numer'] ) . self::kasa_ref_html( $z ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- kasa_ref_html() składa z esc_*.
-        echo '<td>' . esc_html( $z['klient'] ) . ' ' . self::znacznik( $z ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- znacznik() składa z esc_*.
+        echo '<td>' . esc_html( $z['klient'] ) . ' ' . self::znacznik( $z ) . ( $is_worker ? '' : self::kupujacy_html( $z ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- znacznik() i kupujacy_html() składają z esc_*.
         if ( ! $is_worker ) {
             echo '<td>' . self::kontakt_html( $z ) . '</td><td><strong>' . esc_html( number_format_i18n( $z['kwota'] / 100, 2 ) ) . ' zł</strong></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- kontakt_html() składa z esc_*.
             echo '<td>' . self::stan_html( $z, $propozycja ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stan_html() składa z esc_*.
             echo '<td>' . esc_html( self::KASY[ $z['kasa'] ] ?? $z['kasa'] ) . '</td>';
         }
-        echo '<td></td><td>' . ( $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::przycisk( $id, FotoZlecenia_Wiadomosci::nowe_odpowiedzi()[ (int) $z['id'] ]['ile'] ?? 0 ) . ' ' ) . ( '' === $paczka ? '' : '<span class="pjo-batch-badge" data-fz-w-paczce>🖨 ' . esc_html( $paczka ) . '</span>' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- przycisk() składa z esc_*.
+        $dokumenty = ! $is_worker && 'pak' !== $z['kasa']; // 2.18.0: pakiet opłacony z góry nie ma wpłaty w sklepie.
+        echo '<td>' . ( $dokumenty ? FotoZlecenia_Dokumenty_Panel::znacznik( 'galeria', $z['id'] ) : '' ) . '</td><td>' . ( $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::przycisk( $id, FotoZlecenia_Wiadomosci::nowe_odpowiedzi()[ (int) $z['id'] ]['ile'] ?? 0 ) . ' ' ) . ( '' === $paczka ? '' : '<span class="pjo-batch-badge" data-fz-w-paczce>🖨 ' . esc_html( $paczka ) . '</span>' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- znacznik() i przycisk() składają z esc_*.
+        $panel      = $dokumenty ? FotoZlecenia_Dokumenty_Panel::panel( 'galeria', $z['id'], 'paid' === $z['status'] ) : '';
         $wiadomosci = $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'galeria', (int) $z['id'] ); // 2.7.0
-        echo '<tr id="pjo-items-' . esc_attr( $id ) . '" class="pjo-line-items-row" style="display:none;"><td colspan="' . ( $is_worker ? 6 : 11 ) . '"><div class="pjo-line-items-content" data-loaded="1">' . self::linie_html( $z ) . '</div>' . $wiadomosci . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- linie_html() i panel() składają z esc_*.
+        echo '<tr id="pjo-items-' . esc_attr( $id ) . '" class="pjo-line-items-row" style="display:none;"><td colspan="' . ( $is_worker ? 6 : 11 ) . '"><div class="pjo-line-items-content" data-loaded="1">' . self::linie_html( $z ) . '</div>' . $panel . $wiadomosci . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- linie_html() i panel() składają z esc_*.
     }
 
     /** Oznaczenie „z galerii: sesja” przy kliencie (także na wierszu sklepu z kasy WooCommerce). */
     public static function znacznik( array $z ) {
         return '<span class="pjo-galeria-badge" data-fz-galeria="' . (int) $z['id'] . '" title="' . esc_attr( $z['sesja'] ) . '">🖼 ' . esc_html__( 'z galerii', 'fotozlecenia' ) . '</span><br><small style="color:#646970">' . esc_html( $z['sesja'] ) . '</small>';
+    }
+
+    /** Imię i nazwisko kupującego z kasy (2.18.0, API zleceń 9) — w kolumnie „Klient” są dzieci z zamówienia. */
+    public static function kupujacy_html( array $z ) {
+        $kto = trim( (string) ( $z['kupujacy'] ?? '' ) );
+        return '' === $kto ? '' : '<br><small data-fz-kupujacy>' . esc_html( __( 'kupujący:', 'fotozlecenia' ) . ' ' . $kto ) . '</small>';
     }
 
     /**
