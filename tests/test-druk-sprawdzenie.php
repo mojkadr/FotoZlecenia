@@ -24,9 +24,19 @@ $plan = array(
 	),
 );
 $w = $S::z_planu_sklepu( $plan );
-t_assert( 'sklep: numer, pliki gotowe, brakujący po nazwie, pominięty z powodem, ostrzeżenia planu', $w, array( 'numer' => '#2473', 'gotowe' => 2, 'brak' => array( '099_Nie Ma' ), 'pominiete' => array( 'IMG_1 — Brak pozycji do druku (np. tylko wersja elektroniczna).' ), 'ostrzezenia' => array( 'Magazyn zwrócił 0 plików' ) ) );
+t_assert( 'sklep: numer, pliki gotowe, brakujący po nazwie, pominięty z powodem, ostrzeżenia planu', $w, array( 'numer' => '#2473', 'gotowe' => 2, 'brak' => array( '099_Nie Ma' ), 'pominiete' => array( 'IMG_1 — Brak pozycji do druku (np. tylko wersja elektroniczna).' ), 'ostrzezenia' => array( 'Magazyn zwrócił 0 plików' ), 'poza' => '' ) );
 t_assert( 'error: plan bez spisu magazynu (source_found = null) nie udaje plików gotowych', $S::z_planu_sklepu( array( 'order_no' => '7', 'items' => array( array( 'source_name' => 'a', 'skip' => false, 'source_found' => null ) ) ) )['brak'], array( 'a' ) );
-t_assert( 'error: pusty plan → wiersz z zerami, bez ostrzeżeń PHP', $S::z_planu_sklepu( array() ), array( 'numer' => '#', 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array() ) );
+t_assert( 'error: pusty plan → wiersz z zerami, bez ostrzeżeń PHP, poza paczką (nic do druku)', $S::z_planu_sklepu( array() ), array( 'numer' => '#', 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array(), 'poza' => 'bez odbitek' ) );
+
+/* --- 2.19.0: do druku tylko zamówienia z odbitkami (JPG i RAW nie idą do drukarni) */
+$raw = array( 'order_no' => '2480', 'items' => array(
+	array( 'source_name' => 'TEST_0001', 'type' => '', 'skip' => true, 'reason' => 'Brak pozycji do druku (np. tylko wersja elektroniczna).' ),
+	array( 'source_name' => 'TEST_0002', 'type' => '', 'skip' => true, 'reason' => 'Brak pozycji do druku (np. tylko wersja elektroniczna).' ),
+) );
+t_assert( 'sklep: zamówienie RAW (same pozycje bez wydruku) → bez odbitek, poza paczką', array( $S::sklep_ma_odbitki( $raw ), $S::z_planu_sklepu( $raw )['poza'] ), array( false, 'bez odbitek' ) );
+t_assert( 'sklep: jedna odbitka obok wersji elektronicznej wystarcza → w paczce', array( $S::sklep_ma_odbitki( $plan ), $w['poza'] ), array( true, '' ) );
+$bez_rozmiaru = array( 'items' => array( array( 'source_name' => 'a', 'type' => 'Wydruk odbitki', 'skip' => true, 'reason' => 'Brak rozmiaru/wariantu (meta WAPF) — pozycja pominięta.' ) ) );
+t_assert( 'error: odbitka bez rozmiaru to nadal odbitka — zostaje w paczce, żeby błąd było widać', $S::sklep_ma_odbitki( $bez_rozmiaru ), true );
 
 /* --- wiersz z planu galerii */
 $zam   = array( 'numer' => '122', 'status' => 'paid' );
@@ -35,12 +45,16 @@ $gplan = array(
 	'pominiete' => array( 'Wersja cyfrowa: 3 zdj. (wersję cyfrową wydaje FotoDostęp)' ),
 	'dodatki'   => array( 'Ramka × 2' ),
 );
-t_assert( 'galeria opłacona: gotowe, zdjęcie spoza galerii jako brak z powodem, cyfrowe i dodatki jako pominięte', $S::z_planu_galerii( $zam, $gplan ), array( 'numer' => '#122', 'gotowe' => 1, 'brak' => array( 'Odbitka 15x23 — zdjęcie nr 9 — Zdjęcia nie ma już w galerii — sprawdź sesję w FotoWyborze.' ), 'pominiete' => array( 'Wersja cyfrowa: 3 zdj. (wersję cyfrową wydaje FotoDostęp)', 'Ramka × 2 — bez pliku do druku, do dołożenia ręcznie' ), 'ostrzezenia' => array() ) );
+t_assert( 'galeria opłacona: gotowe, zdjęcie spoza galerii jako brak z powodem, cyfrowe i dodatki jako pominięte', $S::z_planu_galerii( $zam, $gplan ), array( 'numer' => '#122', 'gotowe' => 1, 'brak' => array( 'Odbitka 15x23 — zdjęcie nr 9 — Zdjęcia nie ma już w galerii — sprawdź sesję w FotoWyborze.' ), 'pominiete' => array( 'Wersja cyfrowa: 3 zdj. (wersję cyfrową wydaje FotoDostęp)', 'Ramka × 2 — bez pliku do druku, do dołożenia ręcznie' ), 'ostrzezenia' => array(), 'poza' => '' ) );
 $niezapl = $S::z_planu_galerii( array( 'numer' => '121', 'status' => 'pending' ), $gplan );
-t_assert( 'error: galeria nieopłacona — zero plików gotowych i ostrzeżenie (budowanie ją pominie)', array( $niezapl['gotowe'], $niezapl['ostrzezenia'] ), array( 0, array( 'Nieopłacone — nie wejdzie do paczki.' ) ) );
+t_assert( 'error: galeria nieopłacona — zero plików gotowych, ostrzeżenie i poza paczką (budowanie ją pominie)', array( $niezapl['gotowe'], $niezapl['ostrzezenia'], $niezapl['poza'] ), array( 0, array( 'Nieopłacone — nie wejdzie do paczki.' ), 'nieopłacone' ) );
+$jpg = $S::z_planu_galerii( array( 'numer' => '126', 'status' => 'paid' ), array( 'rows' => array(), 'pominiete' => array( 'JPG: 1 zdj. (wersję cyfrową wydaje FotoDostęp)' ), 'dodatki' => array() ) );
+t_assert( 'galeria opłacona, same JPG → poza paczką „bez odbitek” (2.19.0)', array( $jpg['gotowe'], $jpg['poza'], $S::galeria_ma_odbitki( array( 'rows' => array() ) ) ), array( 0, 'bez odbitek', false ) );
+t_assert( 'galeria: same dodatki (pudełko) też bez odbitek; wiersz z błędem zdjęcia to odbitka', array( $S::galeria_ma_odbitki( array( 'rows' => array(), 'dodatki' => array( 'Pudełko × 1' ) ) ), $S::galeria_ma_odbitki( array( 'rows' => array( array( 'blad' => 'Zdjęcia nie ma już w galerii' ) ) ) ) ), array( false, true ) );
 
 /* --- suma */
 t_assert( 'razem: pliki gotowe, brakujące i pominięte ze wszystkich zamówień', $S::razem( array( $w, $S::z_planu_galerii( $zam, $gplan ), $niezapl ) ), array( 'gotowe' => 3, 'brak' => 2, 'pominiete' => 3 ) );
+t_assert( 'razem (2.19.0): zamówienia poza paczką nie liczą się do pominiętych (JPG, RAW)', $S::razem( array( $w, $jpg, $S::z_planu_sklepu( $raw ) ) ), array( 'gotowe' => 2, 'brak' => 1, 'pominiete' => 1 ) );
 t_assert( 'error: brak zamówień → same zera', $S::razem( array() ), array( 'gotowe' => 0, 'brak' => 0, 'pominiete' => 0 ) );
 
 /* --- lista błędów po budowaniu */

@@ -20,6 +20,7 @@ require_once __DIR__ . '/../includes/class-pjo-bank-statement.php';
 require_once __DIR__ . '/../includes/class-pjo-print-batch.php';
 require_once __DIR__ . '/../includes/class-fz-galerie.php';
 require_once __DIR__ . '/../includes/class-fz-galerie-druk.php';
+require_once __DIR__ . '/../includes/class-fz-druk-sprawdzenie.php';
 
 /* --- charakterystyka: paczka z WooCommerce (nie zmieniamy formatu) */
 $wiersz = new ReflectionMethod( 'FotoZlecenia_Folder_Builder', 'build_output_row' );
@@ -84,6 +85,12 @@ $r3 = FotoZlecenia_Galerie_Druk::wykonaj( array( array( 'source_dir' => '/X', 's
 	public function rename_file( string $d, string $a, string $b ): bool { return true; }
 } );
 t_assert( 'error: brak pliku źródłowego na NAS-ie → wiersz z błędem, nic nie liczone jako skopiowane', array( $r3['skopiowane'], $r3['wyniki'][0]['stan'], $r3['wyniki'][0]['info'] ), array( 0, 'blad', 'Nie ma pliku na NAS-ie' ) );
+
+/* --- 2.19.0: do druku tylko zamówienia z odbitkami */
+$tylko_jpg   = array( 'id' => 30, 'numer' => '126', 'linie' => array( array( 'rodzaj' => 'cyfrowa', 'nazwa' => 'JPG', 'dziecko' => 'Żłobek/Zosia K', 'sztuki' => 1, 'zdjecia' => array( array( 'id' => 101, 'plik' => 'Żłobek/Zosia K/01_AB_Zosia K.jpg', 'sztuki' => 1 ) ) ) ) ) + $zam;
+$tylko_pudlo = array( 'id' => 31, 'numer' => '128', 'linie' => array( array( 'rodzaj' => 'dodatek', 'nazwa' => 'Pudełko Folio BOX', 'dziecko' => '', 'sztuki' => 1, 'zdjecia' => array() ) ) ) + $zam;
+t_assert( 'z odbitkami: zostaje zamówienie z odbitką (obok JPG), odpadają same JPG i same dodatki', array_column( FotoZlecenia_Galerie_Druk::z_odbitkami( array( $tylko_jpg, $zam, $tylko_pudlo ) ), 'numer' ), array( '1534' ) );
+t_assert( 'error: same zamówienia bez odbitek → pusta lista (nie ma czego budować)', FotoZlecenia_Galerie_Druk::z_odbitkami( array( $tylko_jpg, $tylko_pudlo ) ), array() );
 
 /* --- numer wydruku i rekord paczki */
 t_assert( 'kontekst numeru z nazwy sesji: klient przed myślnikiem, rok z nazwy', FotoZlecenia_Galerie_Druk::kontekst( array( $zam ) ), array( 'client' => 'Motylki', 'season' => 'Motylki — jesień 2026', 'year' => '2026' ) );

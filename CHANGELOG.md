@@ -1,5 +1,22 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.19.0] — 2026-12-13 — do druku tylko odbitki
+
+### Changed
+- **„Zbuduj NOWY folder druku” i „Dodaj” biorą tylko zamówienia z odbitkami.** Zamówienie bez żadnej odbitki (same JPG
+  z galerii, pliki RAW spoza sklepu, sama wersja elektroniczna ze sklepu, same dodatki) zostaje poza paczką: nie dostaje
+  numeru wydruku („🖨” na liście), nie trafia do rekordu paczki i nie zużywa numeru. Do 2.18.1 pliki JPG i RAW też nie
+  szły do folderu, ale takie zamówienie dostawało numer wydruku, jakby poszło do drukarni. Dzięki temu „zaznacz
+  wszystkie” w nagłówku listy i „Zbuduj” robią paczkę wyłącznie z odbitek.
+- Sprawdzenie przed budowaniem pokazuje w tabeli tylko zamówienia, które wejdą do paczki. Reszta stoi w jednej linii
+  „Poza paczką”: osobno bez odbitek (same JPG lub pliki RAW) i nieopłacone z galerii. Licznik „pominięte” ich nie liczy.
+- Zaznaczone zamówienia z galerii bez odbitek albo nieopłacone obok zamówień sklepu nie są już błędem budowania.
+  Gdy wśród zaznaczonych nie ma żadnej odbitki, budowanie odpowiada „nie ma czego drukować” i niczego nie tworzy.
+
+### Notes
+- Odbitka bez rozmiaru (błąd w zamówieniu) dalej wchodzi do paczki jako pozycja pominięta, żeby błąd było widać.
+- Dubel z grupy pakowania bez odbitek nie dostaje numeru wydruku, choć jego bliźniak z odbitkami idzie do paczki.
+
 ## [2.18.1] — 2026-12-12 — zwrot części kwoty
 
 ### Fixed

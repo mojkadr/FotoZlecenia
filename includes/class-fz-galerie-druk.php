@@ -58,6 +58,19 @@ class FotoZlecenia_Galerie_Druk {
         return $out;
     }
 
+    /**
+     * Zamówienia, które mają choć jedną odbitkę (2.19.0). Same JPG (wersję cyfrową wydaje FotoDostęp) i same dodatki
+     * nie idą do druku: nie dostają numeru wydruku ani znacznika „w paczce”.
+     *
+     * @param list<array> $zamowienia zamówienia z FotoZlecenia_Galerie::zamowienia()
+     * @return list<array>
+     */
+    public static function z_odbitkami( array $zamowienia ) {
+        return array_values( array_filter( $zamowienia, function ( $z ) {
+            return FotoZlecenia_Druk_Sprawdzenie::galeria_ma_odbitki( FotoZlecenia_Galerie::plan( $z, '' ) );
+        } ) );
+    }
+
     /** Kontekst numeru wydruku z nazwy sesji: „Motylki — jesień 2026, Bałtycka” → klient „Motylki”, rok 2026. */
     public static function kontekst( array $zamowienia ) {
         $sesja = (string) ( $zamowienia[0]['sesja'] ?? '' );
@@ -82,7 +95,8 @@ class FotoZlecenia_Galerie_Druk {
             return array();
         }
         $zamowienia = FotoZlecenia_Galerie::zamowienia( array( 'ids' => $ids, 'status' => 'paid', 'limit' => count( $ids ) ) );
-        return is_wp_error( $zamowienia ) || array() === $zamowienia ? array() : self::kontekst( $zamowienia );
+        $zamowienia = is_wp_error( $zamowienia ) ? array() : self::z_odbitkami( $zamowienia );
+        return array() === $zamowienia ? array() : self::kontekst( $zamowienia );
     }
 
     /**
@@ -99,6 +113,10 @@ class FotoZlecenia_Galerie_Druk {
         }
         if ( array() === $zamowienia ) {
             return new WP_Error( 'fotozlecenia_brak_oplaconych', __( 'Wybierz opłacone zamówienia z galerii.', 'fotozlecenia' ) );
+        }
+        $zamowienia = self::z_odbitkami( $zamowienia );
+        if ( array() === $zamowienia ) {
+            return new WP_Error( 'fotozlecenia_bez_odbitek', __( 'Zaznaczone opłacone zamówienia z galerii nie mają odbitek — wersji cyfrowej (JPG) nie wysyłamy do druku.', 'fotozlecenia' ) );
         }
         if ( ! function_exists( 'FotoPanel\Qnap\client' ) ) {
             return new WP_Error( 'fotozlecenia_bez_nas', __( 'Paczka z galerii kopiuje zdjęcia połączeniem FotoPanelu z NAS-em — włącz FotoPanel.', 'fotozlecenia' ) );

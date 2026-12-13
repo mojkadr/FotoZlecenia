@@ -18,13 +18,37 @@ class FotoZlecenia_Druk_Sprawdzenie {
     const ROK   = '/^20\d{2}$/';
     const SEZON = '/^(wiosenn|zimow|letni|jesienn)/iu';
 
+    // 2.19.0: powód, dla którego zaznaczone zamówienie nie wchodzi do paczki ('' = wchodzi).
+    const POZA_BEZ_ODBITEK = 'bez odbitek';
+    const POZA_NIEOPLACONE = 'nieopłacone';
+
     private static function pusty( $numer ) {
-        return array( 'numer' => (string) $numer, 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array() );
+        return array( 'numer' => (string) $numer, 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array(), 'poza' => '' );
+    }
+
+    /**
+     * Czy zamówienie sklepu albo spoza sklepu ma choć jedną odbitkę (2.19.0). Bez odbitek — sama wersja elektroniczna,
+     * pliki RAW — nie wchodzi do paczki druku: nie dostaje numeru wydruku ani miejsca w rekordzie paczki. Odbitka to wiersz
+     * planu niepominięty albo pominięty z typem wydruku (np. bez rozmiaru — ten błąd ma być widać w paczce).
+     */
+    public static function sklep_ma_odbitki( array $plan ) {
+        foreach ( (array) ( $plan['items'] ?? array() ) as $row ) {
+            if ( empty( $row['skip'] ) || '' !== (string) ( $row['type'] ?? '' ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Zamówienie z galerii (2.19.0): odbitka = wiersz planu (zdjęcie × pozycja do druku); wersja cyfrowa i dodatki wierszy nie dają. */
+    public static function galeria_ma_odbitki( array $plan ) {
+        return array() !== (array) ( $plan['rows'] ?? array() );
     }
 
     /** Zamówienie sklepu albo spoza sklepu — wiersz z planu FotoZlecenia_Folder_Builder::build_plan(). */
     public static function z_planu_sklepu( array $plan ) {
         $w = self::pusty( '#' . ( $plan['order_no'] ?? '' ) );
+        $w['poza'] = self::sklep_ma_odbitki( $plan ) ? '' : self::POZA_BEZ_ODBITEK;
         foreach ( (array) ( $plan['items'] ?? array() ) as $row ) {
             $nazwa = (string) ( $row['source_name'] ?? '' );
             if ( ! empty( $row['skip'] ) ) {
@@ -46,8 +70,10 @@ class FotoZlecenia_Druk_Sprawdzenie {
         $w = self::pusty( '#' . ( $zam['numer'] ?? '' ) );
         if ( 'paid' !== ( $zam['status'] ?? '' ) ) {
             $w['ostrzezenia'][] = 'Nieopłacone — nie wejdzie do paczki.';
+            $w['poza']          = self::POZA_NIEOPLACONE;
             return $w;
         }
+        $w['poza'] = self::galeria_ma_odbitki( $plan ) ? '' : self::POZA_BEZ_ODBITEK;
         foreach ( (array) ( $plan['rows'] ?? array() ) as $row ) {
             if ( '' === (string) ( $row['blad'] ?? '' ) ) {
                 $w['gotowe']++;
@@ -62,10 +88,13 @@ class FotoZlecenia_Druk_Sprawdzenie {
         return $w;
     }
 
-    /** @return array{gotowe: int, brak: int, pominiete: int} */
+    /** Suma zamówień, które wejdą do paczki (2.19.0: bez tych „poza paczką”). @return array{gotowe: int, brak: int, pominiete: int} */
     public static function razem( array $wiersze ) {
         $out = array( 'gotowe' => 0, 'brak' => 0, 'pominiete' => 0 );
         foreach ( $wiersze as $w ) {
+            if ( '' !== (string) ( $w['poza'] ?? '' ) ) {
+                continue;
+            }
             $out['gotowe']    += (int) ( $w['gotowe'] ?? 0 );
             $out['brak']      += count( (array) ( $w['brak'] ?? array() ) );
             $out['pominiete'] += count( (array) ( $w['pominiete'] ?? array() ) );

@@ -307,6 +307,13 @@ $cases = array(
 	array( 'includes/class-fz-dokumenty.php', "self::FAKTURA === \$wiersz['rodzaj'] ? 'Częściowy zwrot po wystawieniu faktury — wystaw korektę w programie księgowym.' : ", '', 'Kwitek 2.18.1: zwrot części po fakturze bez prośby o korektę' ),
 	array( 'includes/class-fz-dokumenty-kolejka.php', "\$czesc ? FotoZlecenia_Dokumenty::po_zwrocie_czesci( \$w ) : ", '', 'Kwitek 2.18.1: zwrot części obsłużony jak zwrot całości' ),
 	array( 'includes/class-fz-kwitek.php', "if ( ! \$usun && '' === (string) \$klucz && '' !== (string) ( \$o['klucz'] ?? '' ) && (string) \$adres !== (string) ( \$o['adres'] ?? self::ADRES ) ) {", 'if ( false ) {', 'Kwitek 2.18.1: zapisany klucz idzie pod nowy adres wpisany bez klucza' ),
+	// 2.19.0 — do druku tylko zamówienia z odbitkami (JPG i RAW nie idą do drukarni).
+	array( 'includes/class-fz-druk-sprawdzenie.php', "            if ( empty( \$row['skip'] ) || '' !== (string) ( \$row['type'] ?? '' ) ) {", "            if ( true ) {", 'Druk 2.19.0: zamówienie RAW (bez odbitek) wchodzi do paczki i dostaje numer wydruku' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "            if ( empty( \$row['skip'] ) || '' !== (string) ( \$row['type'] ?? '' ) ) {", "            if ( empty( \$row['skip'] ) ) {", 'Druk 2.19.0: odbitka bez rozmiaru wypada z paczki po cichu' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "        return array() !== (array) ( \$plan['rows'] ?? array() );", "        return true;", 'Druk 2.19.0: zamówienie z galerii z samym JPG wchodzi do paczki' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "            \$w['poza']          = self::POZA_NIEOPLACONE;\n", '', 'Druk 2.19.0: nieopłacone z galerii w tabeli paczki zamiast „poza paczką”' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "            if ( '' !== (string) ( \$w['poza'] ?? '' ) ) {\n                continue;\n            }\n", '', 'Druk 2.19.0: JPG i RAW liczone w podsumowaniu paczki' ),
+	array( 'includes/class-fz-galerie-druk.php', "            return FotoZlecenia_Druk_Sprawdzenie::galeria_ma_odbitki( FotoZlecenia_Galerie::plan( \$z, '' ) );", "            return true;", 'Druk 2.19.0: budowanie z galerii bierze zamówienia z samym JPG (numer wydruku, znacznik „w paczce”)' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {

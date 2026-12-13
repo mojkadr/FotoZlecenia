@@ -3,6 +3,7 @@
 # przekierowuje na produkcję. Użycie (PowerShell), argumenty testu po jego nazwie:
 #   tests\staging\e2e-zlecenia.ps1 zamowienie-reczne <ciasteczka> <zrzuty> [edge|firefox]
 #   tests\staging\e2e-zlecenia.ps1 stronicowanie <ciasteczka> <OD> <DO> <G1> <G2> <G3> [edge|firefox]
+#   tests\staging\e2e-zlecenia.ps1 druk-odbitki <ciasteczka> <zrzuty> <ODB_ID> <ODB_NUMER> … <RAW_ID> <RAW_NUMER> [edge|firefox]
 param([Parameter(Mandatory = $true)][string]$Test, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Reszta)
 $sp   = Join-Path $env:TEMP 'fotozlecenia-e2e'
 New-Item -ItemType Directory -Force $sp | Out-Null

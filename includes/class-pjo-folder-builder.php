@@ -289,6 +289,20 @@ class FotoZlecenia_Folder_Builder {
     }
 
     /**
+     * Zaznaczone zamówienia sklepu i spoza sklepu (z grupami pakowania), które mają choć jedną odbitkę (2.19.0).
+     * Zamówienie, którego nie da się odczytać, zostaje — budowanie pokaże jego błąd. Plan bez NAS-a: same pozycje.
+     *
+     * @param int[] $order_ids
+     * @return int[]
+     */
+    public static function z_odbitkami( array $order_ids ) {
+        return array_values( array_filter( self::expand_with_pack_groups( $order_ids ), function ( $oid ) {
+            $plan = self::build_plan( $oid );
+            return is_wp_error( $plan ) || FotoZlecenia_Druk_Sprawdzenie::sklep_ma_odbitki( $plan );
+        } ) );
+    }
+
+    /**
      * Rozwiń zaznaczenie o członków grup pakowania (dubel idzie razem z bliźniakiem),
      * usuń duplikaty i puste.
      *
@@ -323,6 +337,12 @@ class FotoZlecenia_Folder_Builder {
             if ( is_wp_error( $plan ) ) {
                 $results[] = array( 'name' => '#' . $oid, 'status' => 'error', 'msg' => $plan->get_error_message() );
                 $errors[] = '#' . $oid;
+                continue;
+            }
+            // 2.19.0: bez odbitek (wersja elektroniczna, pliki RAW) — poza paczką: bez numeru wydruku i bez rekordu.
+            // Tu dociera np. dubel z grupy pakowania, który dołączył do zaznaczonego zamówienia z odbitkami.
+            if ( ! FotoZlecenia_Druk_Sprawdzenie::sklep_ma_odbitki( $plan ) ) {
+                $results[] = array( 'name' => '#' . $plan['order_no'], 'status' => 'skip', 'msg' => __( 'Bez odbitek (wersja elektroniczna, pliki RAW) — poza paczką druku.', 'fotozlecenia' ), 'order' => $plan['order_no'] );
                 continue;
             }
             $build_root = $plan['build_root'];

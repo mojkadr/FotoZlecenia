@@ -2,6 +2,7 @@
 /**
  * Sprawdzenie przed budowaniem paczki druku (2.16.0). „Zbuduj NOWY folder druku” i „Dodaj” najpierw pokazują,
  * dokąd pójdą pliki, ile ich jest, których brakuje w magazynie i co jest pomijane — dopiero „Buduj” kopiuje.
+ * 2.19.0: zamówienia bez odbitek (same JPG, pliki RAW) i nieopłacone z galerii — jedna linia „Poza paczką” pod tabelą.
  * Zastępuje podgląd 🗂 w wierszu zamówienia: działa także dla zamówień z galerii i niczego nie skanuje bez potrzeby
  * (spis magazynu zapamiętany bez limitu wieku; pełny skan tylko gdy pliku brakuje, a spis jest stary).
  *
@@ -172,14 +173,28 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                     + '<td class="pjo-st-ok">' + w.gotowe + '</td><td class="pjo-st-missing">' + lista(w.brak) + '</td>'
                     + '<td class="pjo-st-skip">' + lista(w.pominiete) + '</td><td>' + lista(w.ostrzezenia) + '</td></tr>';
             }
+            // 2.19.0: zamówienia bez odbitek (same JPG, pliki RAW) i nieopłacone z galerii nie wchodzą do paczki — jedna linia pod tabelą.
+            var POZA = { 'bez odbitek': 'bez odbitek — same JPG lub pliki RAW, do drukarni nie idą', 'nieopłacone': 'nieopłacone' };
+            function poza(wiersze) {
+                var grupy = {};
+                wiersze.forEach(function(w) { (grupy[w.poza] = grupy[w.poza] || []).push(w.numer); });
+                return '<div class="pjo-druk-poza" data-fz-druk-poza style="margin:6px 0;color:#646970;">Poza paczką (' + wiersze.length + '): '
+                    + Object.keys(grupy).map(function(k) {
+                        return '<span data-fz-druk-poza-powod="' + esc(k) + '">' + esc(POZA[k] || k) + ': ' + grupy[k].map(function(n) { return '<strong data-fz-druk-poza-numer>' + esc(n) + '</strong>'; }).join(', ') + '</span>';
+                    }).join(' · ') + '</div>';
+            }
             function sprawdzone(d) {
                 var cel = d.cel + '/' + (d.batch ? d.batch : (d.prefiks ? d.prefiks + '…' : '{nowy numer}'));
+                var wPaczce = d.wiersze.filter(function(w) { return !w.poza; });
+                var pozaPaczka = d.wiersze.filter(function(w) { return !!w.poza; });
                 var html = '<h4 style="margin:0 0 6px;">🗂 Sprawdzenie paczki druku — nic jeszcze nie zostało zbudowane</h4>';
                 html += '<div class="pjo-build-meta">' + (d.batch ? 'Dopisanie do folderu' : 'Nowy folder') + ': <code data-fz-druk-cel>' + esc(cel) + '</code>';
                 if (d.spis) html += ' · spis magazynu: ' + d.spis.plikow + ' plików' + (d.spis.wiek == null ? '' : ', sprzed ' + wiek(d.spis.wiek));
                 html += '</div>';
                 if (d.galeria_blad) html += '<div class="pjo-warn">⚠ Zamówienia z galerii: ' + esc(d.galeria_blad) + '</div>';
-                html += '<table class="pjo-build-table"><thead><tr><th>Zamówienie</th><th>Plików do druku</th><th>Brak w magazynie</th><th>Pominięte</th><th>Uwagi</th></tr></thead><tbody>' + d.wiersze.map(wiersz).join('') + '</tbody></table>';
+                if (wPaczce.length) html += '<table class="pjo-build-table"><thead><tr><th>Zamówienie</th><th>Plików do druku</th><th>Brak w magazynie</th><th>Pominięte</th><th>Uwagi</th></tr></thead><tbody>' + wPaczce.map(wiersz).join('') + '</tbody></table>';
+                else html += '<div class="pjo-warn" data-fz-druk-pusto>Wśród zaznaczonych nie ma opłaconych zamówień z odbitkami — nie ma czego drukować.</div>';
+                if (pozaPaczka.length) html += poza(pozaPaczka);
                 html += '<div class="pjo-build-actions" style="flex-wrap:wrap;">';
                 if (d.razem.gotowe > 0) html += '<button type="button" class="button button-primary" data-fz-druk="buduj">' + (d.batch ? '➕ Dopisz' : '🗂 Buduj') + ' (' + d.razem.gotowe + ' plik.)</button>';
                 html += '<button type="button" class="button" data-fz-druk="anuluj">Anuluj</button>';
