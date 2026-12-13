@@ -303,6 +303,43 @@ class FotoZlecenia_Folder_Builder {
     }
 
     /**
+     * Zaznaczone zamówienia (z grupami pakowania) bez tych, które mają już numer wydruku innej paczki (2.19.1).
+     *
+     * @param int[]  $order_ids
+     * @param string $batch_number numer paczki budowania ('' = nowa)
+     * @return int[]
+     */
+    public static function poza_innymi_paczkami( array $order_ids, $batch_number = '' ) {
+        $ids    = self::expand_with_pack_groups( $order_ids );
+        $numery = self::numery_wydruku( $ids );
+        return array_values( array_filter( $ids, function ( $oid ) use ( $numery, $batch_number ) {
+            return ! FotoZlecenia_Druk_Sprawdzenie::w_innej_paczce( $numery[ $oid ] ?? '', $batch_number );
+        } ) );
+    }
+
+    /**
+     * Numery wydruku zamówień sklepu i spoza sklepu — jednym zapytaniem.
+     *
+     * @param int[] $order_ids
+     * @return array<int, string> id zamówienia → numer (tylko zamówienia z numerem)
+     */
+    public static function numery_wydruku( array $order_ids ) {
+        global $wpdb;
+        $ids = array_values( array_unique( array_filter( array_map( 'absint', $order_ids ) ) ) );
+        if ( array() === $ids ) {
+            return array();
+        }
+        $table = $wpdb->prefix . 'fotozlecenia_order_meta';
+        $in    = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+        $rows  = $wpdb->get_results( $wpdb->prepare( "SELECT order_id, print_batch FROM {$table} WHERE order_id IN ({$in}) AND print_batch <> ''", $ids ), ARRAY_A );
+        $out   = array();
+        foreach ( (array) $rows as $r ) {
+            $out[ (int) $r['order_id'] ] = (string) $r['print_batch'];
+        }
+        return $out;
+    }
+
+    /**
      * Rozwiń zaznaczenie o członków grup pakowania (dubel idzie razem z bliźniakiem),
      * usuń duplikaty i puste.
      *
@@ -331,8 +368,14 @@ class FotoZlecenia_Folder_Builder {
         $made_dirs = array();
         $build_root = '';
         $built_orders = array();
+        $numery = self::numery_wydruku( $order_ids );
 
         foreach ( $order_ids as $oid ) {
+            // 2.19.1: numer wydruku innej paczki — nie drukujemy drugi raz (np. bliźniak z grupy pakowania już wysłany).
+            if ( FotoZlecenia_Druk_Sprawdzenie::w_innej_paczce( $numery[ $oid ] ?? '', $batch_number ) ) {
+                $results[] = array( 'name' => '#' . $oid, 'status' => 'skip', 'msg' => sprintf( __( 'Już w paczce %s — poza paczką druku.', 'fotozlecenia' ), $numery[ $oid ] ), 'order' => (string) $oid );
+                continue;
+            }
             $plan = self::build_plan( $oid, $qnap, $batch_number );
             if ( is_wp_error( $plan ) ) {
                 $results[] = array( 'name' => '#' . $oid, 'status' => 'error', 'msg' => $plan->get_error_message() );

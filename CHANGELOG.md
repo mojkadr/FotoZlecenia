@@ -1,5 +1,18 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.19.1] — 2026-12-13 — bez podwójnego druku
+
+### Fixed
+- **„Zbuduj NOWY folder druku” pomija zamówienia, które mają już numer wydruku** (🖨 na liście). Do 2.19.0 „zaznacz
+  wszystkie” → „Zbuduj” brało je drugi raz: odbitki szły do drukarni ponownie, a stary numer zastępował nowy. Teraz takie
+  zamówienie stoi w linii „Poza paczką — już w paczce” z numerem tamtej paczki, nie dostaje nowego numeru i nie trafia
+  do rekordu nowej paczki. Dotyczy zamówień sklepu, spoza sklepu i z galerii, także bliźniaka z grupy pakowania.
+- „Dodaj” do istniejącej paczki pomija zamówienia z innej paczki. Zamówienia tej samej paczki przyjmuje — tak dokańcza
+  się paczkę, w której brakowało plików (pliki już skopiowane nie dublują się).
+
+### Notes
+- Ponowny druk zamówienia z paczki: jego pliki leżą w folderze tamtej paczki na NAS-ie.
+
 ## [2.19.0] — 2026-12-13 — do druku tylko odbitki
 
 ### Changed

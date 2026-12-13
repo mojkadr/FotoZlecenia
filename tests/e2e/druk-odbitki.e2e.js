@@ -4,12 +4,17 @@
 // paczką”. „Buduj” kopiuje jeden plik, a po odświeżeniu znacznik numeru wydruku ma tylko zamówienie z odbitką.
 // Pliki na NAS-ie i rekord paczki czyta potem `druk-odbitki-staging.php stan`. Zrzut tylko panelu sprawdzenia (na liście
 // stagingu są dane klientów z kopii produkcji).
-//   FOTO_STAGING_TOKEN=… NODE_PATH=D:\CLAUDE\node-tools\node_modules node tests/e2e/druk-odbitki.e2e.js <ciasteczka> <zrzuty> <ODB_ID> <ODB_NUMER> <JPG_ID> <JPG_NUMER> <CZEKA_ID> <CZEKA_NUMER> <RAW_ID> <RAW_NUMER> [edge|firefox]
+// 2.19.1: STARY (odbitka, numer wydruku E2EFZ2191 z „poprzedniej paczki”) stoi w „Poza paczką — już w paczce” i po
+// budowaniu zostaje ze starym numerem (serwer też go pomija, choć był zaznaczony). Druga runda „zaznacz wszystkie” →
+// „Zbuduj NOWY”: nic do druku, ODB „już w paczce” z nowym numerem. „Dodaj” do tej samej paczki przyjmuje ODB
+// (dokończenie paczki), STARY nie — tylko sprawdzenie, bez budowania.
+//   FOTO_STAGING_TOKEN=… NODE_PATH=D:\CLAUDE\node-tools\node_modules node tests/e2e/druk-odbitki.e2e.js <ciasteczka> <zrzuty> <ODB_ID> <ODB_NUMER> <JPG_ID> <JPG_NUMER> <CZEKA_ID> <CZEKA_NUMER> <RAW_ID> <RAW_NUMER> <STARY_ID> <STARY_NUMER> [edge|firefox]
 const fs = require('fs');
 const path = require('path');
 const { chromium, firefox } = require('playwright-core');
 
-const [cookieFile, shots, odbId, odbNr, jpgId, jpgNr, czekaId, czekaNr, rawId, rawNr, engine = 'edge'] = process.argv.slice(2);
+const [cookieFile, shots, odbId, odbNr, jpgId, jpgNr, czekaId, czekaNr, rawId, rawNr, staryId, staryNr, engine = 'edge'] = process.argv.slice(2);
+const STARY_PACZKA = 'E2EFZ2191'; // druk-odbitki-staging.php
 const HOST = 'foto.margol.xce.pl';
 const LISTA = `https://${HOST}/wp-admin/admin.php?page=fotozlecenia-orders`;
 let fails = 0;
@@ -17,7 +22,7 @@ const check = (label, ok, detail = '') => { console.log(`  ${ok ? 'OK  ' : 'FAIL
 const rowne = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 (async () => {
-  if (![odbId, jpgId, czekaId, rawId].every((id) => /^\d+$/.test(String(id)))) throw new Error('podaj *_ID i *_NUMER z `prepare`');
+  if (![odbId, jpgId, czekaId, rawId, staryId].every((id) => /^\d+$/.test(String(id)))) throw new Error('podaj *_ID i *_NUMER z `prepare`');
   const browser = 'firefox' === engine ? await firefox.launch() : await chromium.launch({ channel: 'msedge' });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const cookies = JSON.parse(fs.readFileSync(cookieFile, 'utf8'));
@@ -52,23 +57,30 @@ const rowne = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   console.log(`-- „zaznacz wszystkie” → „Zbuduj NOWY folder druku” (${engine}) --`);
   await otworzListe();
-  const wierszeTestu = [await galeria(odbId).count(), await galeria(jpgId).count(), await galeria(czekaId).count(), await woo(rawId).count()];
-  check('na liście są wszystkie 4 zamówienia testu (ODB, JPG, CZEKA, RAW)', rowne(wierszeTestu, [1, 1, 1, 1]), JSON.stringify(wierszeTestu));
-  await page.check('#pjo-select-all');
-  const zaznaczenie = await page.evaluate(() => [document.querySelectorAll('.pjo-pack-cb').length, document.querySelectorAll('.pjo-pack-cb:checked').length]);
-  check('„zaznacz wszystkie” zaznacza każdy wiersz na stronie', zaznaczenie[0] >= 4 && zaznaczenie[0] === zaznaczenie[1], JSON.stringify(zaznaczenie));
-  await page.click('#pjo-pack-build');
-  await page.waitForFunction(() => ['sprawdzone', 'blad'].includes(document.getElementById('pjo-druk-sprawdzenie').getAttribute('data-fz-druk-stan')), null, { timeout: 180000 });
+  const wierszeTestu = [await galeria(odbId).count(), await galeria(jpgId).count(), await galeria(czekaId).count(), await woo(rawId).count(), await woo(staryId).count()];
+  check('na liście jest wszystkich 5 zamówień testu (ODB, JPG, CZEKA, RAW, STARY)', rowne(wierszeTestu, [1, 1, 1, 1, 1]), JSON.stringify(wierszeTestu));
   const box = page.locator('#pjo-druk-sprawdzenie');
-  const stan = await box.getAttribute('data-fz-druk-stan');
-  check('sprawdzenie bez błędu', 'sprawdzone' === stan, (await box.innerText()).slice(0, 200));
-  const wTabeli = await box.locator('[data-fz-druk-wiersz]').evaluateAll((w) => w.map((e) => e.getAttribute('data-fz-druk-wiersz')));
-  check('tabela paczki: tylko zamówienie z odbitką (ODB)', rowne(wTabeli, [`#${odbNr}`]), JSON.stringify(wTabeli));
   const poza = async (powod) => box.locator(`[data-fz-druk-poza-powod="${powod}"] [data-fz-druk-poza-numer]`).allInnerTexts();
+  // „Już w paczce” z numerem paczki przy zamówieniu: [„#123 (🖨 26X1)”, …].
+  const wPaczce = async () => box.locator('[data-fz-druk-poza-powod="już w paczce"]').evaluate((el) => el.textContent).catch(() => '');
+  const sprawdz = async (przycisk, opis) => {
+    await page.check('#pjo-select-all');
+    const zaznaczenie = await page.evaluate(() => [document.querySelectorAll('.pjo-pack-cb').length, document.querySelectorAll('.pjo-pack-cb:checked').length]);
+    check(`${opis}: „zaznacz wszystkie” zaznacza każdy wiersz na stronie`, zaznaczenie[0] >= 5 && zaznaczenie[0] === zaznaczenie[1], JSON.stringify(zaznaczenie));
+    await page.click(przycisk);
+    await page.waitForFunction(() => ['sprawdzone', 'blad'].includes(document.getElementById('pjo-druk-sprawdzenie').getAttribute('data-fz-druk-stan')), null, { timeout: 180000 });
+    const stan = await box.getAttribute('data-fz-druk-stan');
+    check(`${opis}: sprawdzenie bez błędu`, 'sprawdzone' === stan, (await box.innerText()).slice(0, 200));
+    return box.locator('[data-fz-druk-wiersz]').evaluateAll((w) => w.map((e) => e.getAttribute('data-fz-druk-wiersz')));
+  };
+  const wTabeli = await sprawdz('#pjo-pack-build', 'runda 1');
+  check('tabela paczki: tylko zamówienie z odbitką (ODB)', rowne(wTabeli, [`#${odbNr}`]), JSON.stringify(wTabeli));
   const bez = await poza('bez odbitek');
   check('„Poza paczką — bez odbitek”: same JPG i pliki RAW', bez.includes(`#${jpgNr}`) && bez.includes(`#${rawNr}`) && !bez.includes(`#${odbNr}`), JSON.stringify(bez));
   const niezapl = await poza('nieopłacone');
   check('„Poza paczką — nieopłacone”: zamówienie czekające na wpłatę', niezapl.includes(`#${czekaNr}`), JSON.stringify(niezapl));
+  const juz1 = await wPaczce();
+  check('„Poza paczką — już w paczce” (2.19.1): STARY z numerem poprzedniej paczki', juz1.includes(`#${staryNr} (🖨 ${STARY_PACZKA})`), juz1);
   const buduj = box.locator('[data-fz-druk="buduj"]');
   check('„Buduj” liczy wyłącznie odbitkę: 1 plik', (await buduj.count()) === 1 && /\(1 plik\.\)/.test(await buduj.innerText()), (await buduj.count()) ? await buduj.innerText() : 'brak przycisku');
   if (shots) await box.screenshot({ path: path.join(shots, `druk-odbitki-sprawdzenie-${engine}.png`) });
@@ -88,6 +100,22 @@ const rowne = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     check('po odświeżeniu: ODB ma numer wydruku', odbZ.length === 1 && odbZ[0].includes(numer.trim()), JSON.stringify(odbZ));
     const bezZ = [await znacznik(galeria(jpgId)), await znacznik(galeria(czekaId)), await znacznik(woo(rawId))];
     check('po odświeżeniu: JPG, CZEKA i RAW bez numeru wydruku', bezZ.every((z) => z.length === 0), JSON.stringify(bezZ));
+    const staryZ = await znacznik(woo(staryId));
+    check('po odświeżeniu: STARY dalej z numerem poprzedniej paczki (serwer go pominął)', staryZ.length === 1 && staryZ[0].includes(STARY_PACZKA) && !staryZ[0].includes(numer.trim()), JSON.stringify(staryZ));
+
+    console.log('-- runda 2: znowu „zaznacz wszystkie” → „Zbuduj NOWY folder druku” (2.19.1) --');
+    const wTabeli2 = await sprawdz('#pjo-pack-build', 'runda 2');
+    check('runda 2: tabela pusta, „nie ma czego drukować”, bez „Buduj”', wTabeli2.length === 0 && (await box.locator('[data-fz-druk-pusto]').count()) === 1 && (await box.locator('[data-fz-druk="buduj"]').count()) === 0, JSON.stringify(wTabeli2));
+    const juz2 = await wPaczce();
+    check('runda 2: ODB „już w paczce” z numerem z rundy 1, STARY ze starym', juz2.includes(`#${odbNr} (🖨 ${numer.trim()})`) && juz2.includes(`#${staryNr} (🖨 ${STARY_PACZKA})`), juz2);
+    if (shots) await box.screenshot({ path: path.join(shots, `druk-odbitki-runda2-${engine}.png`) });
+    await box.locator('[data-fz-druk="anuluj"]').click();
+
+    console.log('-- „Dodaj” do paczki z rundy 1: dokończenie przyjmuje jej zamówienie (tylko sprawdzenie) --');
+    await page.selectOption('#pjo-append-batch', numer.trim()); // Brak paczki na liście = błąd testu, nie ciche „Dodaj” bez celu.
+    const wTabeli3 = await sprawdz('#pjo-pack-append', 'dodaj');
+    check('„Dodaj” do tej samej paczki: ODB w tabeli (dokończenie), STARY dalej „już w paczce”', rowne(wTabeli3, [`#${odbNr}`]) && (await wPaczce()).includes(`#${staryNr} (🖨 ${STARY_PACZKA})`), `${JSON.stringify(wTabeli3)} ${await wPaczce()}`);
+    await box.locator('[data-fz-druk="anuluj"]').click();
   }
   const bezPary = bledyObject.slice(przerwaneUsersMe);
   if (bledyObject.length) console.log(`     „uncaught exception: Object” rdzenia: ${bledyObject.length}, przerwane users/me: ${przerwaneUsersMe}`);

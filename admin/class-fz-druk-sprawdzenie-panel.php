@@ -3,6 +3,7 @@
  * Sprawdzenie przed budowaniem paczki druku (2.16.0). „Zbuduj NOWY folder druku” i „Dodaj” najpierw pokazują,
  * dokąd pójdą pliki, ile ich jest, których brakuje w magazynie i co jest pomijane — dopiero „Buduj” kopiuje.
  * 2.19.0: zamówienia bez odbitek (same JPG, pliki RAW) i nieopłacone z galerii — jedna linia „Poza paczką” pod tabelą.
+ * 2.19.1: w tej linii także zamówienia z numerem wydruku innej paczki („Dodaj” do tej samej paczki je przyjmuje).
  * Zastępuje podgląd 🗂 w wierszu zamówienia: działa także dla zamówień z galerii i niczego nie skanuje bez potrzeby
  * (spis magazynu zapamiętany bez limitu wieku; pełny skan tylko gdy pliku brakuje, a spis jest stary).
  *
@@ -59,10 +60,10 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
         }
         $batch   = sanitize_text_field( wp_unslash( is_string( $_POST['batch_number'] ?? null ) ? $_POST['batch_number'] : '' ) );
         $cel     = FotoZlecenia_Galerie_Druk::print_root();
-        $galeria = self::galeria( $gal, $cel );
+        $galeria = self::galeria( $gal, $cel, $batch );
         $sklep   = array() === $ids
             ? array( 'wiersze' => array(), 'kontekst' => $galeria['kontekst'], 'spis' => null )
-            : self::sklep( $ids, ! empty( $_POST['refresh'] ), $galeria['kontekst'] );
+            : self::sklep( $ids, ! empty( $_POST['refresh'] ), $galeria['kontekst'], $batch );
         if ( is_wp_error( $sklep ) ) {
             wp_send_json_error( array( 'message' => $sklep->get_error_message() ) );
         }
@@ -84,7 +85,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
      *
      * @return array{wiersze: list<array>, kontekst: array, spis: array}|WP_Error
      */
-    private static function sklep( array $ids, $swiezy, array $zapas ) {
+    private static function sklep( array $ids, $swiezy, array $zapas, $batch ) {
         $qnap = new FotoZlecenia_QNAP_Client();
         if ( ! $qnap->is_configured() ) {
             return new WP_Error( 'fotozlecenia_nas', __( 'QNAP nie jest skonfigurowany — uzupełnij host/użytkownika/hasło w Ustawienia → QNAP.', 'fotozlecenia' ) );
@@ -97,10 +98,13 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
         }
         $root    = FotoZlecenia_Folder_Builder::source_root();
         $wiersze = array();
-        foreach ( self::plany( $qnap, $ids, $swiezy ) as $oid => $plan ) {
-            $wiersze[] = is_wp_error( $plan )
+        $plany   = self::plany( $qnap, $ids, $swiezy );
+        $numery  = FotoZlecenia_Folder_Builder::numery_wydruku( array_keys( $plany ) ); // 2.19.1: już w innej paczce.
+        foreach ( $plany as $oid => $plan ) {
+            $w = is_wp_error( $plan )
                 ? array( 'numer' => '#' . $oid, 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array( $plan->get_error_message() ) )
                 : FotoZlecenia_Druk_Sprawdzenie::z_planu_sklepu( $plan );
+            $wiersze[] = FotoZlecenia_Druk_Sprawdzenie::oznacz_paczke( $w, $numery[ $oid ] ?? '', $batch );
         }
         $out = array(
             'wiersze'  => $wiersze,
@@ -116,7 +120,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
      *
      * @return array{wiersze: list<array>, kontekst: array, blad: string}
      */
-    private static function galeria( array $gal, $cel ) {
+    private static function galeria( array $gal, $cel, $batch ) {
         $out = array( 'wiersze' => array(), 'kontekst' => array(), 'blad' => '' );
         if ( array() === $gal ) {
             return $out;
@@ -126,8 +130,10 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
             $out['blad'] = $zamowienia->get_error_message();
             return $out;
         }
+        $mapa = FotoZlecenia_Galerie_Druk::zbudowane(); // 2.19.1: już w innej paczce.
         foreach ( $zamowienia as $zam ) {
-            $out['wiersze'][] = FotoZlecenia_Druk_Sprawdzenie::z_planu_galerii( $zam, FotoZlecenia_Galerie::plan( $zam, $cel ) );
+            $w                = FotoZlecenia_Druk_Sprawdzenie::z_planu_galerii( $zam, FotoZlecenia_Galerie::plan( $zam, $cel ) );
+            $out['wiersze'][] = FotoZlecenia_Druk_Sprawdzenie::oznacz_paczke( $w, $mapa[ (int) $zam['id'] ] ?? '', $batch );
         }
         $oplacone        = array_values( array_filter( $zamowienia, function ( $z ) { return 'paid' === $z['status']; } ) );
         $out['kontekst'] = array() === $oplacone ? array() : FotoZlecenia_Galerie_Druk::kontekst( $oplacone );
@@ -174,13 +180,16 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                     + '<td class="pjo-st-skip">' + lista(w.pominiete) + '</td><td>' + lista(w.ostrzezenia) + '</td></tr>';
             }
             // 2.19.0: zamówienia bez odbitek (same JPG, pliki RAW) i nieopłacone z galerii nie wchodzą do paczki — jedna linia pod tabelą.
-            var POZA = { 'bez odbitek': 'bez odbitek — same JPG lub pliki RAW, do drukarni nie idą', 'nieopłacone': 'nieopłacone' };
+            // 2.19.1: także zamówienia z numerem wydruku innej paczki (przy numerze — która paczka).
+            var POZA = { 'bez odbitek': 'bez odbitek — same JPG lub pliki RAW, do drukarni nie idą', 'nieopłacone': 'nieopłacone', 'już w paczce': 'już w paczce — nie drukujemy drugi raz' };
             function poza(wiersze) {
                 var grupy = {};
-                wiersze.forEach(function(w) { (grupy[w.poza] = grupy[w.poza] || []).push(w.numer); });
+                wiersze.forEach(function(w) { (grupy[w.poza] = grupy[w.poza] || []).push(w); });
                 return '<div class="pjo-druk-poza" data-fz-druk-poza style="margin:6px 0;color:#646970;">Poza paczką (' + wiersze.length + '): '
                     + Object.keys(grupy).map(function(k) {
-                        return '<span data-fz-druk-poza-powod="' + esc(k) + '">' + esc(POZA[k] || k) + ': ' + grupy[k].map(function(n) { return '<strong data-fz-druk-poza-numer>' + esc(n) + '</strong>'; }).join(', ') + '</span>';
+                        return '<span data-fz-druk-poza-powod="' + esc(k) + '">' + esc(POZA[k] || k) + ': ' + grupy[k].map(function(w) {
+                            return '<strong data-fz-druk-poza-numer>' + esc(w.numer) + '</strong>' + (w.paczka ? ' (🖨 <span data-fz-druk-poza-paczka>' + esc(w.paczka) + '</span>)' : '');
+                        }).join(', ') + '</span>';
                     }).join(' · ') + '</div>';
             }
             function sprawdzone(d) {
@@ -193,7 +202,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                 html += '</div>';
                 if (d.galeria_blad) html += '<div class="pjo-warn">⚠ Zamówienia z galerii: ' + esc(d.galeria_blad) + '</div>';
                 if (wPaczce.length) html += '<table class="pjo-build-table"><thead><tr><th>Zamówienie</th><th>Plików do druku</th><th>Brak w magazynie</th><th>Pominięte</th><th>Uwagi</th></tr></thead><tbody>' + wPaczce.map(wiersz).join('') + '</tbody></table>';
-                else html += '<div class="pjo-warn" data-fz-druk-pusto>Wśród zaznaczonych nie ma opłaconych zamówień z odbitkami — nie ma czego drukować.</div>';
+                else html += '<div class="pjo-warn" data-fz-druk-pusto>Wśród zaznaczonych nie ma opłaconych zamówień z odbitkami, których nie ma jeszcze w paczce — nie ma czego drukować.</div>';
                 if (pozaPaczka.length) html += poza(pozaPaczka);
                 html += '<div class="pjo-build-actions" style="flex-wrap:wrap;">';
                 if (d.razem.gotowe > 0) html += '<button type="button" class="button button-primary" data-fz-druk="buduj">' + (d.batch ? '➕ Dopisz' : '🗂 Buduj') + ' (' + d.razem.gotowe + ' plik.)</button>';

@@ -87,7 +87,7 @@ class FotoZlecenia_Orders_Dashboard {
         if ( empty( $ids ) && empty( $gal ) ) {
             wp_send_json_error( array( 'message' => __( 'Nie zaznaczono zamówień.', 'fotozlecenia' ) ) );
         }
-        $ids = $this->tylko_z_odbitkami( $ids, $gal );
+        $ids = $this->do_druku( $ids, $gal, '' );
         @set_time_limit( 0 );
         ignore_user_abort( true );
         if ( empty( $ids ) ) {
@@ -114,17 +114,19 @@ class FotoZlecenia_Orders_Dashboard {
 
     /**
      * 2.19.0: do druku idą tylko zamówienia z odbitkami — wersji elektronicznych (JPG) i plików RAW nie wysyłamy do
-     * drukarni. Zamówienia sklepu bez odbitek odpadają przed nadaniem numeru, więc numer nie przepada na pustą paczkę
-     * (zamówienia z galerii filtruje FotoZlecenia_Galerie_Druk::zbuduj). Nic do druku i brak galerii → komunikat.
+     * drukarni. 2.19.1: bez zamówień z numerem wydruku innej paczki — „zaznacz wszystkie” nie drukuje ich drugi raz.
+     * Odpadają przed nadaniem numeru, więc numer nie przepada na pustą paczkę (zamówienia z galerii filtruje
+     * FotoZlecenia_Galerie_Druk::zbuduj). Nic do druku i brak galerii → komunikat.
      *
-     * @param int[] $ids zamówienia sklepu i spoza sklepu
-     * @param int[] $gal zamówienia z galerii
+     * @param int[]  $ids   zamówienia sklepu i spoza sklepu
+     * @param int[]  $gal   zamówienia z galerii
+     * @param string $batch numer paczki budowania ('' = nowa)
      * @return int[]
      */
-    private function tylko_z_odbitkami( array $ids, array $gal ) {
-        $ids = FotoZlecenia_Folder_Builder::z_odbitkami( $ids );
+    private function do_druku( array $ids, array $gal, $batch ) {
+        $ids = FotoZlecenia_Folder_Builder::poza_innymi_paczkami( FotoZlecenia_Folder_Builder::z_odbitkami( $ids ), $batch );
         if ( empty( $ids ) && empty( $gal ) ) {
-            wp_send_json_error( array( 'message' => __( 'Zaznaczone zamówienia nie mają odbitek — wersji elektronicznych (JPG) i plików RAW nie wysyłamy do druku.', 'fotozlecenia' ) ) );
+            wp_send_json_error( array( 'message' => __( 'Wśród zaznaczonych nie ma nic do druku: zamówienia bez odbitek (JPG i RAW nie idą do drukarni) albo już w paczce (nie drukujemy drugi raz).', 'fotozlecenia' ) ) );
         }
         return $ids;
     }
@@ -149,8 +151,8 @@ class FotoZlecenia_Orders_Dashboard {
         // 2.16.0: które pliki nie weszły do paczki (wcześniej sama liczba błędów).
         $out['bledy_lista'] = null === $res ? array() : FotoZlecenia_Druk_Sprawdzenie::bledy_z_wynikow( (array) $res['results'] );
         $g = empty( $gal ) ? null : FotoZlecenia_Lista_Galerie::zbuduj( $gal, $batch );
-        if ( is_wp_error( $g ) && null !== $res && in_array( $g->get_error_code(), array( 'fotozlecenia_bez_odbitek', 'fotozlecenia_brak_oplaconych' ), true ) ) {
-            $g = null; // 2.19.0: zaznaczone zamówienia z galerii bez odbitek albo nieopłacone — poza paczką, to nie błąd.
+        if ( is_wp_error( $g ) && null !== $res && in_array( $g->get_error_code(), array( 'fotozlecenia_bez_odbitek', 'fotozlecenia_brak_oplaconych', 'fotozlecenia_juz_w_paczce' ), true ) ) {
+            $g = null; // 2.19.0: zaznaczone zamówienia z galerii bez odbitek, nieopłacone albo (2.19.1) już w paczce — poza paczką, to nie błąd.
         }
         if ( is_wp_error( $g ) && null === $res ) {
             wp_send_json_error( array( 'message' => $g->get_error_message() ) );
@@ -187,7 +189,7 @@ class FotoZlecenia_Orders_Dashboard {
         if ( $batch_number === '' ) {
             wp_send_json_error( array( 'message' => __( 'Nie wybrano folderu wydruku.', 'fotozlecenia' ) ) );
         }
-        $ids = $this->tylko_z_odbitkami( $ids, $gal );
+        $ids = $this->do_druku( $ids, $gal, $batch_number );
         @set_time_limit( 0 );
         ignore_user_abort( true );
         if ( empty( $ids ) ) {

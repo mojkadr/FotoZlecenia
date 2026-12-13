@@ -314,6 +314,12 @@ $cases = array(
 	array( 'includes/class-fz-druk-sprawdzenie.php', "            \$w['poza']          = self::POZA_NIEOPLACONE;\n", '', 'Druk 2.19.0: nieopłacone z galerii w tabeli paczki zamiast „poza paczką”' ),
 	array( 'includes/class-fz-druk-sprawdzenie.php', "            if ( '' !== (string) ( \$w['poza'] ?? '' ) ) {\n                continue;\n            }\n", '', 'Druk 2.19.0: JPG i RAW liczone w podsumowaniu paczki' ),
 	array( 'includes/class-fz-galerie-druk.php', "            return FotoZlecenia_Druk_Sprawdzenie::galeria_ma_odbitki( FotoZlecenia_Galerie::plan( \$z, '' ) );", "            return true;", 'Druk 2.19.0: budowanie z galerii bierze zamówienia z samym JPG (numer wydruku, znacznik „w paczce”)' ),
+	// 2.19.1 — zamówienie z numerem wydruku innej paczki nie wchodzi drugi raz („zaznacz wszystkie” → podwójny druk).
+	array( 'includes/class-fz-druk-sprawdzenie.php', "        return '' !== \$numer && trim( (string) \$cel ) !== \$numer;", "        return false;", 'Druk 2.19.1: zamówienie z numerem wydruku innej paczki wchodzi do nowej paczki (podwójny druk)' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "        return '' !== \$numer && trim( (string) \$cel ) !== \$numer;", "        return '' !== \$numer;", 'Druk 2.19.1: „Dodaj” do tej samej paczki odrzuca jej zamówienie (brakujących plików nie da się dołożyć)' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "        if ( '' !== (string) ( \$w['poza'] ?? '' ) || ! self::w_innej_paczce( \$numer, \$cel ) ) {", "        if ( ! self::w_innej_paczce( \$numer, \$cel ) ) {", 'Druk 2.19.1: powód „bez odbitek” nadpisany przez „już w paczce”' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "        \$w['paczka'] = trim( (string) \$numer );\n", '', 'Druk 2.19.1: linia „Poza paczką” nie mówi, w której paczce już jest zamówienie' ),
+	array( 'includes/class-fz-galerie-druk.php', "            return ! FotoZlecenia_Druk_Sprawdzenie::w_innej_paczce( \$mapa[ (int) \$z['id'] ] ?? '', \$cel );", "            return true;", 'Druk 2.19.1: budowanie z galerii bierze zamówienia, które już mają numer wydruku' ),
 );
 $dead = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {

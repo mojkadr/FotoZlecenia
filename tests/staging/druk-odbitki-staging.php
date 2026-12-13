@@ -7,6 +7,8 @@
  *                                                    „TEST DRUK ODBITKI” i cztery zamówienia: ODB (z galerii, opłacone:
  *                                                    odbitka 15×23 + JPG), JPG (z galerii, opłacone: same JPG), CZEKA
  *                                                    (z galerii, nieopłacone: odbitka) i RAW (spoza sklepu: 2 pliki RAW).
+ *                                                    2.19.1: piąte, STARY (spoza sklepu: odbitka 15×23), ma już numer
+ *                                                    wydruku E2EFZ2191 — jak zamówienie wysłane w poprzedniej paczce.
  *                                                    Wypisuje <NAZWA>_ID i <NAZWA>_NUMER każdego.
  *   wp eval-file ~/druk-odbitki-staging.php stan    → numer wydruku każdego zamówienia, rekordy paczek, pliki paczek na NAS-ie
  *   wp eval-file ~/druk-odbitki-staging.php cleanup → foldery i rekordy paczek testu, znaczniki „w paczce”, zamówienia,
@@ -22,6 +24,7 @@ $magazyn = '/MójKadr/_Testy/TEST sesja';
 $surowe  = '/MójKadr/_Testy/TEST raw';
 $druk    = '/MójKadr/_Testy/TEST druk';
 $prev    = 'fz_e2e_odbitki_prev';
+$stary_nr = 'E2EFZ2191'; // 2.19.1: numer wydruku „poprzedniej paczki” zamówienia STARY (paczki o tym numerze nie ma).
 $klucz   = 'fz_e2e_odbitki_ids';
 $tab     = static fn ( string $t ): string => FotoWybor\Sprzedaz\Db\table( $t );
 $teraz   = gmdate( 'Y-m-d H:i:s' );
@@ -111,6 +114,25 @@ if ( 'prepare' === $stage ) {
 	$raw->update_meta_data( '_fz_rodzaj', 'raw' );
 	$raw->save();
 	$ids['raw'] = (int) $raw->get_id();
+	// STARY (2.19.1) — spoza sklepu, odbitka zdjęcia z magazynu testu, z numerem wydruku jak po poprzedniej paczce.
+	$plik_zosi = pathinfo( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT filename FROM ' . FotoPanel\Data\table( 'photos' ) . ' WHERE id = %d', $zosia[0] ) ), PATHINFO_FILENAME );
+	$stary     = wc_create_order( array( 'status' => 'processing', 'created_via' => 'pjo-manual' ) );
+	$stary->set_billing_first_name( 'E2E' );
+	$stary->set_billing_last_name( 'Stary-Fz2191' );
+	$stary->set_billing_email( 'fz2191-stary@example.invalid' );
+	$item = new WC_Order_Item_Product();
+	$item->set_name( $plik_zosi );
+	$item->set_quantity( 1 );
+	$item->add_meta_data( 'Wydruk odbitki', '15x23cm' );
+	$stary->add_item( $item );
+	$stary->set_total( 0 );
+	$stary->update_meta_data( '_pjo_manual_order', 'yes' );
+	$stary->update_meta_data( '_fz_rodzaj', 'prywatne' ); // Poza raportem księgowym i przychodem.
+	$stary->save();
+	$ids['stary'] = (int) $stary->get_id();
+	$meta_tab     = $wpdb->prefix . 'fotozlecenia_order_meta';
+	$jest         = $wpdb->get_var( $wpdb->prepare( "SELECT order_id FROM {$meta_tab} WHERE order_id = %d", $ids['stary'] ) );
+	$jest ? $wpdb->update( $meta_tab, array( 'print_batch' => $stary_nr ), array( 'order_id' => $ids['stary'] ) ) : $wpdb->insert( $meta_tab, array( 'order_id' => $ids['stary'], 'print_batch' => $stary_nr ) );
 	update_option( $klucz, $ids, false );
 
 	$numery = array();
@@ -120,7 +142,8 @@ if ( 'prepare' === $stage ) {
 	foreach ( array( 'odb', 'jpg', 'czeka' ) as $k ) {
 		echo strtoupper( $k ) . '_ID=' . $ids[ $k ] . PHP_EOL . strtoupper( $k ) . '_NUMER=' . ( $numery[ $ids[ $k ] ] ?? '?' ) . PHP_EOL;
 	}
-	echo 'RAW_ID=' . $ids['raw'] . PHP_EOL . 'RAW_NUMER=' . $raw->get_order_number() . PHP_EOL . 'wersja FotoZleceń: ' . FOTOZLECENIA_VERSION . PHP_EOL;
+	echo 'RAW_ID=' . $ids['raw'] . PHP_EOL . 'RAW_NUMER=' . $raw->get_order_number() . PHP_EOL;
+	echo 'STARY_ID=' . $ids['stary'] . PHP_EOL . 'STARY_NUMER=' . $stary->get_order_number() . PHP_EOL . 'STARY numer wydruku: ' . $paczka_woo( $ids['stary'] ) . PHP_EOL . 'wersja FotoZleceń: ' . FOTOZLECENIA_VERSION . PHP_EOL;
 } elseif ( 'stan' === $stage || 'cleanup' === $stage ) {
 	$ids = get_option( $klucz );
 	if ( ! is_array( $ids ) ) {
@@ -133,10 +156,12 @@ if ( 'prepare' === $stage ) {
 		'jpg'   => (string) ( $mapa[ $ids['jpg'] ] ?? '' ),
 		'czeka' => (string) ( $mapa[ $ids['czeka'] ] ?? '' ),
 		'raw'   => $paczka_woo( $ids['raw'] ),
+		'stary' => $paczka_woo( (int) ( $ids['stary'] ?? 0 ) ),
 	);
 	// Paczki testu: z numerów zamówień i z rekordów, w których są zamówienia testu (stara wersja zapisuje i RAW, i JPG).
-	$nasze  = array( 'G' . $ids['odb'], 'G' . $ids['jpg'], 'G' . $ids['czeka'], (string) $ids['raw'] );
-	$paczki = array_fill_keys( array_filter( $numery ), true );
+	// Numer „poprzedniej paczki” STARY to nie paczka (nie ma rekordu ani folderu).
+	$nasze  = array( 'G' . $ids['odb'], 'G' . $ids['jpg'], 'G' . $ids['czeka'], (string) $ids['raw'], (string) ( $ids['stary'] ?? '' ) );
+	$paczki = array_fill_keys( array_diff( array_filter( $numery ), array( $stary_nr ) ), true );
 	foreach ( $wpdb->get_results( "SELECT number, order_ids, file_count, qnap_path FROM {$wpdb->prefix}fotozlecenia_print_batches ORDER BY id DESC LIMIT 50", ARRAY_A ) as $p ) {
 		if ( array_intersect( $nasze, explode( ',', (string) $p['order_ids'] ) ) ) {
 			$paczki[ (string) $p['number'] ] = $p;
@@ -168,11 +193,13 @@ if ( 'prepare' === $stage ) {
 			echo 'paczka ' . $nr . ': folder ' . ( true === $usun ? 'usunięty' : 'ZOSTAŁ' ) . ', wpis usunięty' . PHP_EOL;
 		}
 		update_option( FotoZlecenia_Galerie_Druk::BUILT_OPTION, array_diff_key( $mapa, array_flip( array( $ids['odb'], $ids['jpg'], $ids['czeka'] ) ) ), false );
-		$o = wc_get_order( $ids['raw'] );
-		if ( $o ) {
-			$o->delete( true );
+		foreach ( array( (int) $ids['raw'], (int) ( $ids['stary'] ?? 0 ) ) as $oid ) {
+			$o = $oid ? wc_get_order( $oid ) : false;
+			if ( $o ) {
+				$o->delete( true );
+			}
+			$wpdb->delete( $wpdb->prefix . 'fotozlecenia_order_meta', array( 'order_id' => $oid ) );
 		}
-		$wpdb->delete( $wpdb->prefix . 'fotozlecenia_order_meta', array( 'order_id' => $ids['raw'] ) );
 		FotoWybor\Sprzedaz\delete_session( (int) $ids['sesja'] );
 		$kopia = get_option( $prev );
 		if ( is_array( $kopia ) ) {
@@ -184,7 +211,7 @@ if ( 'prepare' === $stage ) {
 		}
 		delete_option( $klucz );
 		$sesja = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . FotoPanel\Data\table( 'galleries' ) . ' WHERE name = %s', $nazwa ) );
-		echo 'zamówienie RAW: ' . ( wc_get_order( $ids['raw'] ) ? 'ZOSTAŁO' : 'usunięte' ) . ', sesja: ' . ( $sesja ? 'ZOSTAŁA' : 'usunięta' ) . ', kopia ustawień: ' . ( false === get_option( $prev ) ? 'przywrócona' : 'ZOSTAŁA' ) . PHP_EOL;
+		echo 'zamówienia RAW i STARY: ' . ( wc_get_order( $ids['raw'] ) || wc_get_order( (int) ( $ids['stary'] ?? 0 ) ) ? 'ZOSTAŁY' : 'usunięte' ) . ', sesja: ' . ( $sesja ? 'ZOSTAŁA' : 'usunięta' ) . ', kopia ustawień: ' . ( false === get_option( $prev ) ? 'przywrócona' : 'ZOSTAŁA' ) . PHP_EOL;
 	}
 	if ( ! is_wp_error( $nas ) ) {
 		$nas->end_session();

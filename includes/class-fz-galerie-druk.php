@@ -71,6 +71,20 @@ class FotoZlecenia_Galerie_Druk {
         } ) );
     }
 
+    /**
+     * Bez zamówień, które mają już numer wydruku innej paczki (2.19.1): „zaznacz wszystkie” nie drukuje ich drugi raz.
+     *
+     * @param list<array>        $zamowienia zamówienia z FotoZlecenia_Galerie::zamowienia()
+     * @param array<int, string> $mapa       id zamówienia → numer wydruku (zbudowane())
+     * @param string             $cel        numer paczki budowania ('' = nowa)
+     * @return list<array>
+     */
+    public static function bez_innej_paczki( array $zamowienia, array $mapa, $cel ) {
+        return array_values( array_filter( $zamowienia, function ( $z ) use ( $mapa, $cel ) {
+            return ! FotoZlecenia_Druk_Sprawdzenie::w_innej_paczce( $mapa[ (int) $z['id'] ] ?? '', $cel );
+        } ) );
+    }
+
     /** Kontekst numeru wydruku z nazwy sesji: „Motylki — jesień 2026, Bałtycka” → klient „Motylki”, rok 2026. */
     public static function kontekst( array $zamowienia ) {
         $sesja = (string) ( $zamowienia[0]['sesja'] ?? '' );
@@ -117,6 +131,10 @@ class FotoZlecenia_Galerie_Druk {
         $zamowienia = self::z_odbitkami( $zamowienia );
         if ( array() === $zamowienia ) {
             return new WP_Error( 'fotozlecenia_bez_odbitek', __( 'Zaznaczone opłacone zamówienia z galerii nie mają odbitek — wersji cyfrowej (JPG) nie wysyłamy do druku.', 'fotozlecenia' ) );
+        }
+        $zamowienia = self::bez_innej_paczki( $zamowienia, self::zbudowane(), (string) $batch );
+        if ( array() === $zamowienia ) {
+            return new WP_Error( 'fotozlecenia_juz_w_paczce', __( 'Zaznaczone zamówienia z galerii są już w paczce druku — nie drukujemy ich drugi raz.', 'fotozlecenia' ) );
         }
         if ( ! function_exists( 'FotoPanel\Qnap\client' ) ) {
             return new WP_Error( 'fotozlecenia_bez_nas', __( 'Paczka z galerii kopiuje zdjęcia połączeniem FotoPanelu z NAS-em — włącz FotoPanel.', 'fotozlecenia' ) );

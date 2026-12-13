@@ -21,6 +21,7 @@ class FotoZlecenia_Druk_Sprawdzenie {
     // 2.19.0: powód, dla którego zaznaczone zamówienie nie wchodzi do paczki ('' = wchodzi).
     const POZA_BEZ_ODBITEK = 'bez odbitek';
     const POZA_NIEOPLACONE = 'nieopłacone';
+    const POZA_W_PACZCE    = 'już w paczce'; // 2.19.1
 
     private static function pusty( $numer ) {
         return array( 'numer' => (string) $numer, 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array(), 'poza' => '' );
@@ -38,6 +39,28 @@ class FotoZlecenia_Druk_Sprawdzenie {
             }
         }
         return false;
+    }
+
+    /**
+     * Czy zamówienie ma numer wydruku innej paczki (2.19.1) — wtedy nie wchodzi drugi raz (podwójny druk). Numer tej
+     * samej paczki („Dodaj” do niej) wchodzi: tak dokańcza się paczkę, w której brakowało plików.
+     *
+     * @param string $numer numer wydruku zamówienia ('' = jeszcze nie drukowane)
+     * @param string $cel   numer paczki, do której idzie budowanie ('' = nowa paczka)
+     */
+    public static function w_innej_paczce( $numer, $cel ) {
+        $numer = trim( (string) $numer );
+        return '' !== $numer && trim( (string) $cel ) !== $numer;
+    }
+
+    /** Wiersz sprawdzenia zamówienia z numerem wydruku innej paczki → poza paczką; wcześniejszy powód zostaje. */
+    public static function oznacz_paczke( array $w, $numer, $cel ) {
+        if ( '' !== (string) ( $w['poza'] ?? '' ) || ! self::w_innej_paczce( $numer, $cel ) ) {
+            return $w;
+        }
+        $w['poza']   = self::POZA_W_PACZCE;
+        $w['paczka'] = trim( (string) $numer );
+        return $w;
     }
 
     /** Zamówienie z galerii (2.19.0): odbitka = wiersz planu (zdjęcie × pozycja do druku); wersja cyfrowa i dodatki wierszy nie dają. */

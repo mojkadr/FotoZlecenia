@@ -92,6 +92,13 @@ $tylko_pudlo = array( 'id' => 31, 'numer' => '128', 'linie' => array( array( 'ro
 t_assert( 'z odbitkami: zostaje zamówienie z odbitką (obok JPG), odpadają same JPG i same dodatki', array_column( FotoZlecenia_Galerie_Druk::z_odbitkami( array( $tylko_jpg, $zam, $tylko_pudlo ) ), 'numer' ), array( '1534' ) );
 t_assert( 'error: same zamówienia bez odbitek → pusta lista (nie ma czego budować)', FotoZlecenia_Galerie_Druk::z_odbitkami( array( $tylko_jpg, $tylko_pudlo ) ), array() );
 
+/* --- 2.19.1: zamówienie z galerii z numerem wydruku innej paczki nie wchodzi drugi raz */
+$drugie = array( 'id' => 13, 'numer' => '1535' ) + $zam;
+$mapa   = array( 12 => '26MjW7' );
+t_assert( 'paczka: nowa paczka bez zamówienia, które już ma numer wydruku; nowe zostaje', array_column( FotoZlecenia_Galerie_Druk::bez_innej_paczki( array( $zam, $drugie ), $mapa, '' ), 'numer' ), array( '1535' ) );
+t_assert( 'paczka: „Dodaj” do tej samej paczki przyjmuje jej zamówienie (dokończenie), do innej — nie', array( array_column( FotoZlecenia_Galerie_Druk::bez_innej_paczki( array( $zam, $drugie ), $mapa, '26MjW7' ), 'numer' ), array_column( FotoZlecenia_Galerie_Druk::bez_innej_paczki( array( $zam ), $mapa, '26MjW9' ), 'numer' ) ), array( array( '1534', '1535' ), array() ) );
+t_assert( 'error: pusta mapa (nic jeszcze nie drukowane) → wszystkie zostają; puste zaznaczenie → pusta lista', array( count( FotoZlecenia_Galerie_Druk::bez_innej_paczki( array( $zam, $drugie ), array(), '' ) ), FotoZlecenia_Galerie_Druk::bez_innej_paczki( array(), $mapa, '' ) ), array( 2, array() ) );
+
 /* --- numer wydruku i rekord paczki */
 t_assert( 'kontekst numeru z nazwy sesji: klient przed myślnikiem, rok z nazwy', FotoZlecenia_Galerie_Druk::kontekst( array( $zam ) ), array( 'client' => 'Motylki', 'season' => 'Motylki — jesień 2026', 'year' => '2026' ) );
 t_assert( 'rekord paczki: zamówienia WooCommerce (liczby) i z galerii (G12) obok siebie, śmieci wypadają', FotoZlecenia_Print_Batch::order_tokens( array( '15330', 'G12', 'g13', '0', 'x', ' 7 ', 'G0' ) ), array( '15330', 'G12', 'G13', '7' ) );

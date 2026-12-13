@@ -14,7 +14,8 @@ i pakietu z góry — wiersz wpleciony po dacie (stronicowanie zostaje po zamów
 wpłaty, „Potwierdź wpłatę” per zamówienie, zaznaczone → folder druku (sklep i galerie pod jednym numerem, pliki galerii
 kopiowane połączeniem FotoPanelu z NAS-em). Kontrakt: README FotoPanelu, „Kontrakt FotoWybór → FotoZlecenia” (API 2).
 Od 2.19.0 do folderu druku idą tylko zamówienia z odbitkami: same JPG, pliki RAW i nieopłacone z galerii zostają poza
-paczką (bez numeru wydruku), więc „zaznacz wszystkie” → „Zbuduj NOWY folder druku” jest bezpieczne.
+paczką (bez numeru wydruku), więc „zaznacz wszystkie” → „Zbuduj NOWY folder druku” jest bezpieczne. Od 2.19.1 pomija
+też zamówienia z numerem wydruku innej paczki (bez podwójnego druku); „Dodaj” do tej samej paczki je przyjmuje.
 
 **Usuń zaznaczone (2.5.0):** zaznaczone zamówienia (np. testowe) usuwa przycisk w pasku zaznaczonych. Sklep i spoza
 sklepu → kosz WooCommerce (do przywrócenia), zamówienia z galerii usuwa FotoWybór: najpierw w kasie (Woo do kosza, Fluent Cart
@@ -239,11 +240,13 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     tests\staging\e2e-zlecenia.ps1 dokumenty <ciasteczka> <zrzuty> zwroty <A,B,C>      # na końcu: dokumenty-staging.php cleanup
     #   Zamówienia testu zakłada E2E kasy z repo FotoPanelu (`e2e-kasa.ps1 -Test kupujacy`; B z fakturą, A i C bez).
     #   Przed `dokumenty` wyłącznie próbna firma — nigdy klucz prawdziwej: numeracja potwierdzeń jest ciągła.
-    # 2.19.0 — do druku tylko zamówienia z odbitkami (z tmp-admin.sh FotoPanelu i druk-odbitki-staging.php):
-    wp eval-file ~/druk-odbitki-staging.php prepare | stan | cleanup   # wypisuje ODB/JPG/CZEKA/RAW _ID i _NUMER
-    tests\staging\e2e-zlecenia.ps1 druk-odbitki <ciasteczka> <zrzuty> <ODB_ID> <ODB_NUMER> <JPG_ID> <JPG_NUMER> <CZEKA_ID> <CZEKA_NUMER> <RAW_ID> <RAW_NUMER> [edge|firefox]
+    # 2.19.0–2.19.1 — do druku tylko zamówienia z odbitkami, bez podwójnego druku (z tmp-admin.sh FotoPanelu i druk-odbitki-staging.php):
+    wp eval-file ~/druk-odbitki-staging.php prepare | stan | cleanup   # wypisuje ODB/JPG/CZEKA/RAW/STARY _ID i _NUMER
+    tests\staging\e2e-zlecenia.ps1 druk-odbitki <ciasteczka> <zrzuty> <ODB_ID> <ODB_NUMER> <JPG_ID> <JPG_NUMER> <CZEKA_ID> <CZEKA_NUMER> <RAW_ID> <RAW_NUMER> <STARY_ID> <STARY_NUMER> [edge|firefox]
     #   „Zaznacz wszystkie” → „Zbuduj NOWY folder druku” → „Buduj”. Test buduje paczkę w „/MójKadr/_Testy/TEST druk”.
-    #   Kontrola negatywna: ten sam przebieg na 2.18.1 → 4 sprawdzenia padają (JPG i RAW w tabeli paczki i z numerem wydruku).
+    #   Potem druga runda „zaznacz wszystkie” (nic do druku) i „Dodaj” do tej samej paczki (tylko sprawdzenie).
+    #   Kontrola negatywna: ten sam przebieg na 2.18.1 → 4 sprawdzenia padają (JPG i RAW w tabeli paczki i z numerem wydruku);
+    #   na 2.19.0 padają sprawdzenia STARY i drugiej rundy (zamówienie z paczki budowane drugi raz).
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

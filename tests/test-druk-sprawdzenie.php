@@ -38,6 +38,13 @@ t_assert( 'sklep: jedna odbitka obok wersji elektronicznej wystarcza → w paczc
 $bez_rozmiaru = array( 'items' => array( array( 'source_name' => 'a', 'type' => 'Wydruk odbitki', 'skip' => true, 'reason' => 'Brak rozmiaru/wariantu (meta WAPF) — pozycja pominięta.' ) ) );
 t_assert( 'error: odbitka bez rozmiaru to nadal odbitka — zostaje w paczce, żeby błąd było widać', $S::sklep_ma_odbitki( $bez_rozmiaru ), true );
 
+/* --- 2.19.1: zamówienie z numerem wydruku innej paczki nie wchodzi drugi raz */
+t_assert( 'paczka: numer innej paczki przy nowej paczce i przy „Dodaj” do innej → poza', array( $S::w_innej_paczce( '26ZiNMW4', '' ), $S::w_innej_paczce( '26ZiNMW4', '26ZiNMW7' ) ), array( true, true ) );
+t_assert( 'error: bez numeru wydruku albo „Dodaj” do tej samej paczki (dokończenie brakujących plików) → wchodzi', array( $S::w_innej_paczce( '', '' ), $S::w_innej_paczce( '  ', '26ZiNMW4' ), $S::w_innej_paczce( '26ZiNMW4', '26ZiNMW4' ), $S::w_innej_paczce( ' 26ZiNMW4 ', '26ZiNMW4' ) ), array( false, false, false, false ) );
+$wp = $S::oznacz_paczke( $w, '26ZiNMW4', '' );
+t_assert( 'paczka: wiersz z odbitkami i numerem innej paczki → poza „już w paczce” z numerem tej paczki', array( $wp['poza'], $wp['paczka'], $S::razem( array( $wp ) ) ), array( 'już w paczce', '26ZiNMW4', array( 'gotowe' => 0, 'brak' => 0, 'pominiete' => 0 ) ) );
+t_assert( 'error: bez numeru i ta sama paczka → wiersz bez zmian; RAW z numerem zostaje „bez odbitek”', array( $S::oznacz_paczke( $w, '', '' ), $S::oznacz_paczke( $w, '26ZiNMW4', '26ZiNMW4' ), $S::oznacz_paczke( $S::z_planu_sklepu( $raw ), '26ZiNMW4', '' )['poza'] ), array( $w, $w, 'bez odbitek' ) );
+
 /* --- wiersz z planu galerii */
 $zam   = array( 'numer' => '122', 'status' => 'paid' );
 $gplan = array(
