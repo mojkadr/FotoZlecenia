@@ -6,6 +6,7 @@
  * Wpłata tylko dopisuje wiersz — kasa nie czeka na Kwitka. Resztę robi WP-Cron: chwilę po wpłacie i co 10 minut.
  * Przed każdą rozmową z Kwitkiem wiersz dostaje termin następnej próby, więc przerwane żądanie ponowi się samo, a wynik
  * zapisuje się tylko wtedy, gdy stan się w międzyczasie nie zmienił (zwrot w trakcie wystawiania).
+ * 2.20.0: zamówienie z kilku sesji — dokument jeden na wpłatę, pod pierwszą częścią (FotoZlecenia_Dokumenty_Dane::wplata()).
  *
  * @package FotoZlecenia
  */
@@ -56,7 +57,7 @@ class FotoZlecenia_Dokumenty_Kolejka {
         if ( ! self::z_galerii( $zamowienie['module'] ) || ! FotoZlecenia_Kwitek::wlaczone() ) {
             return;
         }
-        $id = (int) $zamowienie['id'];
+        $id = FotoZlecenia_Dokumenty_Dane::wplata( (int) $zamowienie['id'] ); // Wpłatę ogłasza każda część — dokument jest jeden.
         if ( ! FotoZlecenia_Dokumenty_Baza::dodaj( 'galeria', $id, FotoZlecenia_Dokumenty::POTWIERDZENIE ) ) {
             $w = FotoZlecenia_Dokumenty_Baza::zamowienia( 'galeria', $id )[ FotoZlecenia_Dokumenty::POTWIERDZENIE ] ?? null;
             if ( null === $w || 'anulowany' !== $w['stan'] ) {
@@ -109,6 +110,7 @@ class FotoZlecenia_Dokumenty_Kolejka {
      * @return array|WP_Error wiersz dokumentu po próbie
      */
     public static function zlec( $zrodlo, $id, $rodzaj, $firma = null ) {
+        $id  = 'galeria' === $zrodlo ? FotoZlecenia_Dokumenty_Dane::wplata( $id ) : (int) $id;
         $zam = FotoZlecenia_Dokumenty_Dane::zamowienie( $zrodlo, $id );
         if ( is_wp_error( $zam ) ) {
             return $zam;

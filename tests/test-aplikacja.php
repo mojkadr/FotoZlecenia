@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/includes/class-fz-czesci.php';
 require_once dirname( __DIR__ ) . '/includes/class-fz-aplikacja.php';
 
 /* --- kod parowania */
@@ -46,6 +47,8 @@ $zam = array( 'id' => 12, 'numer' => '81', 'kwota' => 15000, 'klient' => 'Zosia 
 	array( 'rodzaj' => 'cyfrowa', 'sztuki' => 1, 'zdjecia' => array( array( 'plik' => 'a.jpg' ) ) ),
 ) );
 $w = FotoZlecenia_Aplikacja::wplata( $zam, '30.11 14:05' );
+$fz_czesci = array( array( 'id' => 12, 'sesja' => 'Motylki — zima', 'kwota' => 15000 ), array( 'id' => 13, 'sesja' => 'Motylki — wiosna', 'kwota' => 3000 ) );
+t_assert( '2.20.0: karta wpłaty części zamówienia z kilku sesji ma przy sesji „część n z m”; kwota karty to kwota tej części', array_intersect_key( FotoZlecenia_Aplikacja::wplata( array( 'czesci' => $fz_czesci ) + $zam, '' ), array( 'sesja' => 1, 'kwota' => 1 ) ), array( 'kwota' => 15000, 'sesja' => 'Motylki — zima · część 1 z 2' ) );
 t_assert( 'wpłata: numer, kwota, dziecko, sesja, wersja cyfrowa w zamówieniu, sztuki bez samej ceny pakietu', $w, array( 'id' => 12, 'numer' => '81', 'kwota' => 15000, 'klient' => 'Zosia K', 'sesja' => 'Motylki — zima', 'kiedy' => '30.11 14:05', 'cyfrowa' => true, 'pozycji' => 4 ) );
 t_assert( 'error: karta wpłaty bez folderu i plików z NAS-a (nic z linii nie wychodzi do telefonu)', array( isset( $w['folder'] ), isset( $w['linie'] ), str_contains( wp_json_encode_test( $w ), 'a.jpg' ) ), array( false, false, false ) );
 t_assert( 'zamówienie bez wersji cyfrowej → cyfrowa = false', FotoZlecenia_Aplikacja::wplata( array( 'id' => 1, 'numer' => '2', 'kwota' => 100, 'klient' => '', 'sesja' => '', 'linie' => array( array( 'rodzaj' => 'odbitka', 'sztuki' => 2 ) ) ), '' )['cyfrowa'], false );

@@ -21,6 +21,7 @@ if ( ! function_exists( 'esc_url' ) ) {
 if ( ! function_exists( 'number_format_i18n' ) ) {
 	function number_format_i18n( $n, $d = 0 ) { return number_format( (float) $n, (int) $d, ',', ' ' ); }
 }
+require_once __DIR__ . '/../includes/class-fz-czesci.php';
 require_once __DIR__ . '/../includes/class-fz-galerie.php';
 require_once __DIR__ . '/../admin/class-fz-lista-galerie.php';
 
@@ -73,3 +74,9 @@ t_assert( 'kontakt (API 6): e-mail, pod nim telefon jako link tel: (w adresie sa
 t_assert( 'kontakt: sam telefon (kasa nie podała adresu) → tylko telefon', $kontakt( array( 'email' => '', 'telefon' => '600100200' ) ), '<a href="tel:600100200" data-fz-telefon>600100200</a>' );
 t_assert( 'error: HTML w polu telefonu z kasy → tekst, a w adresie linku same cyfry', $kontakt( array( 'telefon' => '600"><script>x</script>' ) ), '<a href="tel:600" data-fz-telefon>600&quot;&gt;&lt;script&gt;x&lt;/script&gt;</a>' );
 t_assert( 'error: telefon z samych spacji (API 6, pole puste) → „—”', $kontakt( array( 'email' => '', 'telefon' => '   ' ) ), '—' );
+
+/* --- 2.20.0: zamówienie z kilku sesji — znacznik części przy numerze */
+$fz_wplata = array( array( 'id' => 21, 'sesja' => 'Zimowa 2025', 'kwota' => 3500 ), array( 'id' => 22, 'sesja' => 'Wiosenna 2026', 'kwota' => 3000 ) );
+$fz_czesc  = array( 'id' => 22, 'numer' => '900', 'kwota' => 3000, 'sesja' => 'Wiosenna 2026', 'czesci' => $fz_wplata );
+t_assert( 'część: która z ilu (link do listy po numerze) i kwota całej wpłaty — do porównania z przelewem', FotoZlecenia_Lista_Galerie::czesc_html( $fz_czesc, 'https://sklep.test/wp-admin/admin.php?page=fotozlecenia-orders&search=900' ), '<br><small data-fz-czesc="2/2"><a href="https://sklep.test/wp-admin/admin.php?page=fotozlecenia-orders&amp;search=900" title="Pokaż wszystkie części tego zamówienia">część 2 z 2</a> · wpłata razem 65,00 zł</small>' );
+t_assert( 'error: zamówienie z jednej sesji i ze starszego FotoWyboru (bez pola) → bez znacznika', array( FotoZlecenia_Lista_Galerie::czesc_html( array( 'czesci' => array() ) + $fz_czesc, '' ), FotoZlecenia_Lista_Galerie::czesc_html( array( 'id' => 7, 'numer' => '87', 'kwota' => 100 ), '' ) ), array( '', '' ) );

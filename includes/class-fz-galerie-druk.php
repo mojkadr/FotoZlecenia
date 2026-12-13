@@ -3,6 +3,7 @@
  * Paczka druku z zamówień z galerii: pliki kopiowane połączeniem FotoPanelu z NAS-em (zdjęcia galerii leżą na tym
  * NAS-ie — bez drugiego hasła w FotoZleceniach), numer wydruku z tego samego licznika co paczki z WooCommerce.
  * Powtórka nie dubluje: plik, który już jest w paczce pod docelową nazwą, jest pomijany.
+ * 2.20.0: zamówienie z kilku sesji (części z jednym numerem) idzie do paczki w całości — brakujące części dociągane.
  *
  * @package FotoZlecenia
  */
@@ -127,6 +128,10 @@ class FotoZlecenia_Galerie_Druk {
         }
         if ( array() === $zamowienia ) {
             return new WP_Error( 'fotozlecenia_brak_oplaconych', __( 'Wybierz opłacone zamówienia z galerii.', 'fotozlecenia' ) );
+        }
+        $zamowienia = FotoZlecenia_Galerie::z_czesciami( $zamowienia, 'paid' ); // 2.20.0: cała wpłata w jednej paczce.
+        if ( is_wp_error( $zamowienia ) ) {
+            return $zamowienia;
         }
         $zamowienia = self::z_odbitkami( $zamowienia );
         if ( array() === $zamowienia ) {

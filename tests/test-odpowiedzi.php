@@ -89,3 +89,8 @@ t_assert( 'stan: wyłączone / jeszcze nie sprawdzano / błąd z tekstem / w por
     'Ostatnie sprawdzenie [2026-11-30 18:00:00] nie wyszło: Gmail nie przyjął logowania: NO',
     'Sprawdzane co 10 minut. Ostatnio [2026-11-30 18:00:00] — w porządku, nowe odpowiedzi: 2.',
 ) );
+
+/* --- 2.20.0: części jednego zamówienia (ten sam numer i adres) — odpowiedź do części, do której pisaliśmy ostatnio */
+$fz_pisane = array( array( 'galeria_id' => '21', 'numer' => '900', 'email' => 'Rodzic@Example.com' ), array( 'galeria_id' => '30', 'numer' => '901', 'email' => 'inny@example.com' ), array( 'galeria_id' => '22', 'numer' => '900', 'email' => 'rodzic@example.com' ) );
+t_assert( 'wysłane: klucz „adres|numer” bez wielkości liter; dwie części jednego zamówienia → ta pisana ostatnio', FotoZlecenia_Odpowiedzi::mapa_wyslanych( $fz_pisane ), array( 'rodzic@example.com|900' => array( 'galeria_id' => 22, 'numer' => '900' ), 'inny@example.com|901' => array( 'galeria_id' => 30, 'numer' => '901' ) ) );
+t_assert( 'error: nic nie wysłano → pusta mapa', FotoZlecenia_Odpowiedzi::mapa_wyslanych( array() ), array() );

@@ -110,12 +110,22 @@ class FotoZlecenia_Lista {
         $out = array( 'osobne' => array(), 'w_woo' => array() );
         foreach ( $galerie as $z ) {
             if ( 'woo' === $z['kasa'] ) {
-                $out['w_woo'][ (string) $z['numer'] ] = $z;
+                $numer = (string) $z['numer'];
+                $out['w_woo'][ $numer ] = isset( $out['w_woo'][ $numer ] ) ? self::scal_czesci( $out['w_woo'][ $numer ], $z ) : $z;
             } elseif ( self::pasuje( $z, $f ) ) {
                 $out['osobne'][] = $z;
             }
         }
         return $out;
+    }
+
+    /**
+     * 2.20.0: części jednego zamówienia w kasie WooCommerce stoją na jednym wierszu sklepu — pozycje wszystkich sesji,
+     * od pierwszej części (jej id idzie do zaznaczenia; druk dociąga resztę).
+     */
+    private static function scal_czesci( array $a, array $b ) {
+        list( $pierwsza, $druga ) = (int) $a['id'] <= (int) $b['id'] ? array( $a, $b ) : array( $b, $a );
+        return array( 'linie' => array_merge( (array) $pierwsza['linie'], (array) $druga['linie'] ), 'sesja' => $pierwsza['sesja'] . ' + ' . $druga['sesja'], 'kwota' => (int) $pierwsza['kwota'] + (int) $druga['kwota'] ) + $pierwsza;
     }
 
     /** Czy zamówienie z galerii przechodzi filtry listy: status sklepu, „chce FV” (galerie nie mają FV), szukaj. */

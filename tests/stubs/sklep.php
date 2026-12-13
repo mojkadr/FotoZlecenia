@@ -12,7 +12,7 @@ namespace FotoWybor\Sprzedaz {
 }
 
 namespace FotoWybor\Sprzedaz\Api {
-	const API_ZLECENIA = 9;
+	const API_ZLECENIA = 10;
 	function zamowienia_do_zlecen( array $args ): array {
 		return array_values( array_intersect_key( $GLOBALS['fz_zamowienia'], array_flip( $args['ids'] ) ) );
 	}
@@ -94,7 +94,7 @@ namespace {
 	}
 
 	$fz_inc = dirname( __DIR__, 2 ) . '/includes/';
-	foreach ( array( 'class-fz-kwitek', 'class-fz-dokumenty', 'class-fz-galerie', 'class-fz-wiadomosci', 'class-fz-odpowiedzi', 'class-fz-zamowienie-reczne', 'class-fz-dokumenty-dane', 'class-fz-dokumenty-mail', 'class-fz-dokumenty-kolejka' ) as $fz_plik ) {
+	foreach ( array( 'class-fz-kwitek', 'class-fz-dokumenty', 'class-fz-czesci', 'class-fz-galerie', 'class-fz-wiadomosci', 'class-fz-odpowiedzi', 'class-fz-zamowienie-reczne', 'class-fz-dokumenty-dane', 'class-fz-dokumenty-mail', 'class-fz-dokumenty-kolejka' ) as $fz_plik ) {
 		require_once $fz_inc . $fz_plik . '.php';
 	}
 

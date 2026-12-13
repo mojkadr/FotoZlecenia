@@ -6,6 +6,9 @@
  * Zamówienie WooCommerce idzie na dokument jedną pozycją zbiorczą: w zamówieniach spoza sklepu kwota jest jedna na
  * całość, a nazwy pozycji to nazwy plików, często z imieniem dziecka.
  *
+ * 2.20.0: zamówienie z kilku sesji (części z jednym numerem) ma JEDEN dokument na wpłatę — przy pierwszej części,
+ * z pozycjami wszystkich części i kwotą całej wpłaty z kasy.
+ *
  * @package FotoZlecenia
  */
 
@@ -62,6 +65,25 @@ class FotoZlecenia_Dokumenty_Dane {
         return 'woo' === $zrodlo ? self::z_woo( (int) $id ) : self::z_galerii( (int) $id );
     }
 
+    /**
+     * Klucz wpłaty (2.20.0): id pierwszej części zamówienia z kilku sesji — pod nim jest dokument. Jedna sesja,
+     * starszy FotoWybór albo zamówienia już nie ma → to samo id.
+     */
+    public static function wplata( $id ) {
+        $lista = FotoZlecenia_Galerie::dostepne() ? FotoZlecenia_Galerie::zamowienia( array( 'ids' => array( (int) $id ), 'limit' => 1 ) ) : array();
+        return is_wp_error( $lista ) || ! isset( $lista[0] ) ? (int) $id : FotoZlecenia_Czesci::pierwsza( $lista[0] );
+    }
+
+    /** Linie całej wpłaty: wszystkie części, od pierwszej. @return list<array>|WP_Error */
+    private static function linie_wplaty( array $z ) {
+        $czesci = FotoZlecenia_Galerie::z_czesciami( array( $z ) );
+        if ( is_wp_error( $czesci ) ) {
+            return $czesci;
+        }
+        usort( $czesci, static function ( $a, $b ) { return (int) $a['id'] - (int) $b['id']; } );
+        return array_merge( ...array_map( array( __CLASS__, 'linie' ), $czesci ) );
+    }
+
     /** Czy FotoWybór umie podać dane do dokumentu. */
     public static function galeria_dostepna() {
         return FotoZlecenia_Galerie::dostepne() && \FotoWybor\Sprzedaz\Api\API_ZLECENIA >= self::API_MIN && function_exists( 'FotoWybor\Sprzedaz\Api\dokument_zamowienia' );
@@ -80,6 +102,10 @@ class FotoZlecenia_Dokumenty_Dane {
         if ( null === $d ) {
             return new WP_Error( 'fotozlecenia_brak', null === $z ? 'Nie ma takiego zamówienia z galerii.' : 'Kasa tego zamówienia nie podaje danych do dokumentu (np. pakiet opłacony z góry).' );
         }
+        $linie = self::linie_wplaty( $z );
+        if ( is_wp_error( $linie ) ) {
+            return $linie;
+        }
         return array(
             'numer'    => (string) $z['numer'],
             'kupujacy' => (string) $d['kupujacy'],
@@ -87,7 +113,7 @@ class FotoZlecenia_Dokumenty_Dane {
             'kwota'    => (int) $d['kwota'],
             'platnosc' => (string) $d['platnosc'],
             'firma'    => $d['faktura'],
-            'linie'    => self::linie( $z ),
+            'linie'    => $linie,
             'oplacone' => 'paid' === $z['status'] ? (string) $z['oplacone'] : '',
             'zwrot'    => (bool) $d['zwrot_czesciowy'],
         );

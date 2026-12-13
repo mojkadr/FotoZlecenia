@@ -2,6 +2,7 @@
 /**
  * Zamówienia z galerii FotoWyboru w FotoZleceniach: plan druku (te same foldery i nazwy plików co przy zamówieniach
  * WooCommerce: `{Typ}/{Rozmiar}/{rozmiar}-{ilość}x_{nrZam}_{nazwa}`), propozycje wpłat z wyciągu i zasady potwierdzenia.
+ * 2.20.0: zamówienie z kilku sesji (wspólna kasa) przychodzi jako części z jednym numerem — FotoZlecenia_Czesci.
  * Dane wyłącznie przez kontrakt FotoWyboru (`FotoWybor\Sprzedaz\Api`, wersja `API_ZLECENIA`) — bez jego tabel.
  *
  * @package FotoZlecenia
@@ -56,7 +57,7 @@ class FotoZlecenia_Galerie {
      */
     public static function plan( array $zam, $build_root ) {
         $plan  = array( 'rows' => array(), 'dodatki' => array(), 'pominiete' => array() );
-        $numer = FotoZlecenia_Folder_Builder::fs_safe( (string) $zam['numer'] );
+        $numer = FotoZlecenia_Folder_Builder::fs_safe( FotoZlecenia_Czesci::numer_pliku( $zam ) ); // 2.20.0: części „900-1”, „900-2”.
         foreach ( (array) $zam['linie'] as $linia ) {
             if ( 'cyfrowa' === $linia['rodzaj'] ) {
                 $plan['pominiete'][] = sprintf( '%s: %d zdj. (wersję cyfrową wydaje FotoDostęp)', $linia['nazwa'], count( $linia['zdjecia'] ) );
@@ -103,13 +104,13 @@ class FotoZlecenia_Galerie {
      * Propozycje wpłat z wyciągu: numer zamówienia → data wpłaty, tylko dla nieopłaconych. Przelew bez numeru
      * dopasowany po dzieciach z zamówienia i kwocie (ten sam matcher co raport księgowy — wymaga co najmniej dwóch
      * słów po 3+ litery, więc dziecko zapisane jako „Janek M” dopasuje się wyłącznie po numerze z tytułu przelewu;
-     * kod QR wpisuje ten numer sam).
+     * kod QR wpisuje ten numer sam). 2.20.0: części jednej wpłaty to jeden przelew — na sumę części, z jednym numerem.
      *
      * @param list<array{date: string, text: string}> $transakcje
      * @return array<string, string>
      */
     public static function propozycje( array $transakcje, array $zamowienia ) {
-        $czeka = array_values( array_filter( $zamowienia, function ( $z ) { return 'pending' === $z['status']; } ) );
+        $czeka = FotoZlecenia_Czesci::wplaty( array_values( array_filter( $zamowienia, function ( $z ) { return 'pending' === $z['status']; } ) ) );
         $mapa  = array();
         $uzyte = array();
         // 1. Numer tylko w kontekście „Zamówienie nr N” / „nr N” / „numer N” (tak tytułuje przelew kod QR). Numery kasy
@@ -135,7 +136,7 @@ class FotoZlecenia_Galerie {
             }
             $znak = 'fz-bez-numeru-' . md5( (string) $z['numer'] );
             $znaczniki[ $znak ] = (string) $z['numer'];
-            $meta[ $znak ] = array( 'customer' => (string) $z['klient'], 'amounts' => array( round( (int) $z['kwota'] / 100, 2 ) ) );
+            $meta[ $znak ] = array( 'customer' => (string) $z['klient'], 'amounts' => array( round( (int) $z['kwota'] / 100, 2 ) ) ); // Kwota całej wpłaty.
         }
         if ( array() !== $znaczniki && array() !== $reszta ) {
             foreach ( FotoZlecenia_Bank_Statement::build_payment_map( $reszta, array_keys( $znaczniki ), $meta ) as $znak => $data ) {
@@ -199,10 +200,27 @@ class FotoZlecenia_Galerie {
     }
 
     /**
+     * Zamówienia razem z pozostałymi częściami tych samych wpłat (2.20.0, API zleceń 10): jedna wpłata to jedna
+     * paczka do klienta, więc zaznaczenie jednej części dociąga resztę. Jedno zapytanie więcej, tylko gdy czegoś brakuje.
+     *
+     * @param list<array> $zamowienia
+     * @param string      $status     filtr dociąganych części (jak w `zamowienia()`)
+     * @return list<array>|WP_Error
+     */
+    public static function z_czesciami( array $zamowienia, $status = 'all' ) {
+        $brak = FotoZlecenia_Czesci::brakujace( $zamowienia );
+        if ( array() === $brak ) {
+            return $zamowienia;
+        }
+        $reszta = self::zamowienia( array( 'ids' => $brak, 'status' => $status, 'limit' => count( $brak ) ) );
+        return is_wp_error( $reszta ) ? $reszta : array_merge( $zamowienia, $reszta );
+    }
+
+    /**
      * Usunięcie zamówień z galerii (2.5.0, API zleceń 3) — FotoWybór usuwa najpierw w kasie, potem swoje dane.
      *
      * @param int[] $ids
-     * @return array{usuniete: int[], bledy: array<int, string>}|WP_Error
+     * @return array{usuniete: int[], bledy: array<int, string>}|WP_Error 2.20.0: `usuniete` ma też pozostałe części wpłaty
      */
     public static function usun( array $ids ) {
         if ( ! self::dostepne() || \FotoWybor\Sprzedaz\Api\API_ZLECENIA < 3 || ! function_exists( 'FotoWybor\Sprzedaz\Api\usun_z_galerii' ) ) {

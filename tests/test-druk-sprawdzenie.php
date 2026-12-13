@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/includes/class-fz-czesci.php';
 require_once dirname( __DIR__ ) . '/includes/class-fz-druk-sprawdzenie.php';
 require_once dirname( __DIR__ ) . '/includes/class-pjo-print-batch.php';
 

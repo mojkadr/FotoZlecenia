@@ -111,7 +111,7 @@ class FotoZlecenia_Aplikacja_Api {
         if ( $cyfrowa && ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) ) {
             spawn_cron(); // Wydanie cyfrowej czeka w WP-Cron „od razu” — bez tego ruszyłoby przy następnym przebiegu (do 5 min).
         }
-        return self::bez_cache( array( 'ok' => true, 'komunikat' => sprintf( 'Zamówienie #%s opłacone.%s', $zam['numer'], $cyfrowa ? ' Wersja cyfrowa idzie do klienta.' : '' ) ) );
+        return self::bez_cache( array( 'ok' => true, 'komunikat' => trim( sprintf( 'Zamówienie #%s opłacone.%s', $zam['numer'], $cyfrowa ? ' Wersja cyfrowa idzie do klienta.' : '' ) . ' ' . FotoZlecenia_Czesci::po_wplacie( $zam ) ) ) );
     }
 
     public static function przychod( WP_REST_Request $req ) {

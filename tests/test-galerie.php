@@ -18,6 +18,7 @@ require_once __DIR__ . '/../includes/class-pjo-qnap-client.php';
 require_once __DIR__ . '/../includes/class-pjo-folder-builder.php';
 require_once __DIR__ . '/../includes/class-pjo-bank-statement.php';
 require_once __DIR__ . '/../includes/class-pjo-print-batch.php';
+require_once __DIR__ . '/../includes/class-fz-czesci.php';
 require_once __DIR__ . '/../includes/class-fz-galerie.php';
 require_once __DIR__ . '/../includes/class-fz-galerie-druk.php';
 require_once __DIR__ . '/../includes/class-fz-druk-sprawdzenie.php';

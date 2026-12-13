@@ -85,7 +85,7 @@ class FotoZlecenia_Galerie_Page {
         $nonce  = (bool) wp_verify_nonce( (string) wp_unslash( $_POST['_wpnonce'] ?? '' ), 'fotozlecenia_galerie_potwierdz_' . $id );
         $odmowa = FotoZlecenia_Galerie::odmowa_potwierdzenia( $nonce, current_user_can( self::CAP ), $zam );
         $wynik  = null === $odmowa ? FotoZlecenia_Galerie::potwierdz( $id, wp_get_current_user()->user_login ) : new WP_Error( 'fotozlecenia_odmowa', $odmowa );
-        self::zapamietaj( array( 'typ' => is_wp_error( $wynik ) ? 'error' : 'success', 'tekst' => is_wp_error( $wynik ) ? $wynik->get_error_message() : sprintf( 'Wpłata za zamówienie #%s potwierdzona — kasa i FotoWybór oznaczyły je jako opłacone.', $zam['numer'] ) ) );
+        self::zapamietaj( array( 'typ' => is_wp_error( $wynik ) ? 'error' : 'success', 'tekst' => is_wp_error( $wynik ) ? $wynik->get_error_message() : trim( sprintf( 'Wpłata za zamówienie #%s potwierdzona — kasa i FotoWybór oznaczyły je jako opłacone.', $zam['numer'] ) . ' ' . FotoZlecenia_Czesci::po_wplacie( $zam ) ) ) );
         wp_safe_redirect( wp_get_referer() ?: admin_url( 'admin.php?page=' . FotoZlecenia_Orders_Dashboard::PAGE_SLUG ) );
         exit;
     }

@@ -81,6 +81,7 @@ t_assert(
 );
 
 /* --- raport księgowy: zamówienia z galerii (Fluent Cart, pakiet z góry) — dotąd raport widział tylko WooCommerce */
+require_once dirname( __DIR__ ) . '/includes/class-fz-czesci.php';
 require_once dirname( __DIR__ ) . '/includes/class-fz-galerie.php';
 $zg = array( 'numer' => '34', 'kasa' => 'fc', 'status' => 'paid', 'klient' => 'Zosia K, Janek K', 'kwota' => 12550, 'sesja' => 'Motylki — zima 2026' );
 t_assert(

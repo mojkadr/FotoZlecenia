@@ -130,9 +130,11 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
             $out['blad'] = $zamowienia->get_error_message();
             return $out;
         }
+        $z_czesciami = FotoZlecenia_Galerie::z_czesciami( $zamowienia ); // 2.20.0: budowanie dociągnie części tej samej wpłaty — sprawdzenie pokazuje to samo.
+        $zamowienia  = is_wp_error( $z_czesciami ) ? $zamowienia : $z_czesciami;
         $mapa = FotoZlecenia_Galerie_Druk::zbudowane(); // 2.19.1: już w innej paczce.
         foreach ( $zamowienia as $zam ) {
-            $w                = FotoZlecenia_Druk_Sprawdzenie::z_planu_galerii( $zam, FotoZlecenia_Galerie::plan( $zam, $cel ) );
+            $w                = FotoZlecenia_Druk_Sprawdzenie::z_planu_galerii( $zam, FotoZlecenia_Galerie::plan( $zam, $cel ), ! in_array( (int) $zam['id'], $gal, true ) );
             $out['wiersze'][] = FotoZlecenia_Druk_Sprawdzenie::oznacz_paczke( $w, $mapa[ (int) $zam['id'] ] ?? '', $batch );
         }
         $oplacone        = array_values( array_filter( $zamowienia, function ( $z ) { return 'paid' === $z['status']; } ) );

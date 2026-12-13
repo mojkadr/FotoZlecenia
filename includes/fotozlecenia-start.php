@@ -113,6 +113,7 @@ class FotoZlecenia_Plugin {
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-excel-exporter.php';
 
         // Zamówienia z galerii FotoWyboru (2.1.0) — kontrakt FotoWyboru, kopia połączeniem FotoPanelu z NAS-em.
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-czesci.php'; // 2.20.0: zamówienie z kilku sesji = części z jednym numerem
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-galerie.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-galerie-druk.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-druk-sprawdzenie.php'; // 2.16.0: sprawdzenie przed budowaniem paczki druku

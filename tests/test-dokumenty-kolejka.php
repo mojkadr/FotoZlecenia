@@ -255,3 +255,31 @@ $fz_st = static fn ( array $x ): string => FotoZlecenia_Dokumenty_Panel::stan_te
 t_assert( 'stan słowami: kolejka, awaria z godziną próby, wysłane, odmowa z powodem', array( $fz_st( array() ), $fz_st( array( 'blad' => 'Kwitek nie odpowiada.' ) ), $fz_st( array( 'stan' => 'wystawiony', 'mail' => 'wyslany' ) ), $fz_st( array( 'stan' => 'blad', 'blad' => 'Zły NIP.' ) ) ), array( 'czeka na wystawienie', 'czeka na wystawienie, następna próba 11.12 14:30. Kwitek nie odpowiada.', 'wysłane do klienta', 'nie wystawiono. Zły NIP.' ) );
 $fz_gl = static fn ( array $w ): ?string => FotoZlecenia_Dokumenty_Panel::glowny( $w )['rodzaj'] ?? null;
 t_assert( 'na liście obowiązuje faktura, a anulowana faktura ustępuje potwierdzeniu', array( $fz_gl( array( 'potwierdzenie' => array( 'rodzaj' => 'potwierdzenie', 'stan' => 'zastapiony' ), 'faktura' => array( 'rodzaj' => 'faktura', 'stan' => 'czeka' ) ) ), $fz_gl( array( 'potwierdzenie' => array( 'rodzaj' => 'potwierdzenie', 'stan' => 'wystawiony' ), 'faktura' => array( 'rodzaj' => 'faktura', 'stan' => 'anulowany' ) ) ), $fz_gl( array() ) ), array( 'faktura', 'potwierdzenie', null ) );
+
+/* --- 2.20.0: zamówienie z kilku sesji (części z jednym numerem, wspólna kasa) → jeden dokument na wpłatę */
+$k       = $fz_od_nowa();
+$czesci  = array( array( 'id' => 21, 'sesja' => 'Zimowa 2025', 'kwota' => 3500 ), array( 'id' => 22, 'sesja' => 'Wiosenna 2026', 'kwota' => 3000 ) );
+$wspolne = array( 'numer' => '900', 'czesci' => $czesci, 'email' => 'rodzic@example.com', 'dokument' => array( 'kwota' => 6500 ) );
+fz_sklep_zamowienie( 21, $wspolne + array( 'sesja' => 'Zimowa 2025', 'kwota' => 3500 ) );
+fz_sklep_zamowienie( 22, $wspolne + array( 'sesja' => 'Wiosenna 2026', 'kwota' => 3000 ) );
+fz_sklep_zamowienie( 1 );
+$GLOBALS['fz_zamowienia'][21]['linie'] = array( array( 'nazwa' => 'Odbitka', 'format' => '15×23', 'sztuki' => 2, 'kwota' => 3500 ) );
+$GLOBALS['fz_zamowienia'][22]['linie'] = array( array( 'nazwa' => 'Odbitka', 'format' => '15×23', 'sztuki' => 1, 'kwota' => 2000 ), array( 'nazwa' => 'JPG', 'sztuki' => 1, 'kwota' => 1000 ) );
+t_assert( 'klucz wpłaty: każda część → pierwsza; zamówienie z jednej sesji i takie, którego już nie ma → to samo id', array( FotoZlecenia_Dokumenty_Dane::wplata( 21 ), FotoZlecenia_Dokumenty_Dane::wplata( 22 ), FotoZlecenia_Dokumenty_Dane::wplata( 1 ), FotoZlecenia_Dokumenty_Dane::wplata( 999 ) ), array( 21, 21, 1, 999 ) );
+$fz_wplata( 22 ); // FotoWybór ogłasza wpłatę każdej części.
+$fz_wplata( 21 );
+t_assert( 'wpłata za zamówienie z dwóch sesji: jeden wiersz w kolejce, pod pierwszą częścią', array( array_values( array_column( FotoZlecenia_Dokumenty_Baza::$wiersze, 'zamowienie' ) ), $fz_w( 22 ) ), array( array( 21 ), null ) );
+$fz_przebieg();
+$p = $k->przyjete();
+t_assert( 'jeden dokument i jeden mail: pozycje obu części scalone po nazwie, suma = cała wpłata, jeden numer', array( count( $p ), count( $GLOBALS['fz_maile'] ), $p[0]['numerZamowienia'], $p[0]['sumaBruttoGrosze'], array_map( static fn ( array $x ): array => array( $x['nazwa'], $x['ilosc'], $x['wartoscBruttoGrosze'] ), $p[0]['pozycje'] ), $p[0]['zewnetrznyId'] ), array( 1, 1, '900', 6500, array( array( 'Odbitka 15×23', 3, 5500 ), array( 'JPG', 1, 1000 ) ), 'sesje.example-galeria-21' ) );
+$w22 = FotoZlecenia_Dokumenty_Kolejka::zlec( 'galeria', 22, 'potwierdzenie' );
+t_assert( 'error: „Wystaw potwierdzenie” wołane dla drugiej części nie robi drugiego dokumentu (ten sam klucz wpłaty)', array( $w22 instanceof WP_Error ? $w22->get_error_message() : $w22, count( $k->dokumenty ) ), array( 'Potwierdzenie do tego zamówienia już jest (albo czeka na wystawienie).', 1 ) );
+FotoZlecenia_Dokumenty_Kolejka::cofniete( 'fotowybor', 22 ); // Zwrot też ogłasza każda część.
+FotoZlecenia_Dokumenty_Kolejka::cofniete( 'fotowybor', 21 );
+$fz_przebieg();
+t_assert( 'zwrot całej wpłaty anuluje ten jeden dokument', array( $fz_w( 21 )['stan'], array_values( array_column( $k->dokumenty, 'status' ) ) ), array( 'anulowany', array( 'ANULOWANE' ) ) );
+
+/* --- 2.20.0: druk — zaznaczona jedna część dociąga pozostałe */
+$fz_ids = static fn ( array $ids ): array => array_column( FotoZlecenia_Galerie::z_czesciami( array_values( array_intersect_key( $GLOBALS['fz_zamowienia'], array_flip( $ids ) ) ) ), 'id' );
+t_assert( 'druk: zaznaczona jedna część dociąga drugą (jedna wpłata = jedna paczka do klienta)', array( $fz_ids( array( 22 ) ), $fz_ids( array( 21 ) ) ), array( array( 22, 21 ), array( 21, 22 ) ) );
+t_assert( 'druk: obie części zaznaczone albo zamówienie z jednej sesji → lista bez zmian', array( $fz_ids( array( 21, 22 ) ), $fz_ids( array( 1 ) ), $fz_ids( array() ) ), array( array( 21, 22 ), array( 1 ), array() ) );

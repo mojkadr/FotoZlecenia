@@ -1,7 +1,7 @@
 <?php
 // Kontrole negatywne: podmień DOKŁADNY fragment kodu (musi wystąpić 1×), odpal testy, przywróć plik.
 // Każdy przypadek odtwarza realną wadę — test MUSI paść. Brak liczników = kontrola nieważna, nigdy „nie pada”.
-// Uruchomienie z katalogu repo:  php tests/negative-controls.php "<php>"
+// Uruchomienie z katalogu repo:  php tests/negative-controls.php "<php>" ["2.20.0" | --sprawdz]
 $repo  = getcwd();
 $php   = $argv[1] ?? 'php';
 $cases = array(
@@ -320,15 +320,45 @@ $cases = array(
 	array( 'includes/class-fz-druk-sprawdzenie.php', "        if ( '' !== (string) ( \$w['poza'] ?? '' ) || ! self::w_innej_paczce( \$numer, \$cel ) ) {", "        if ( ! self::w_innej_paczce( \$numer, \$cel ) ) {", 'Druk 2.19.1: powód „bez odbitek” nadpisany przez „już w paczce”' ),
 	array( 'includes/class-fz-druk-sprawdzenie.php', "        \$w['paczka'] = trim( (string) \$numer );\n", '', 'Druk 2.19.1: linia „Poza paczką” nie mówi, w której paczce już jest zamówienie' ),
 	array( 'includes/class-fz-galerie-druk.php', "            return ! FotoZlecenia_Druk_Sprawdzenie::w_innej_paczce( \$mapa[ (int) \$z['id'] ] ?? '', \$cel );", "            return true;", 'Druk 2.19.1: budowanie z galerii bierze zamówienia, które już mają numer wydruku' ),
+	// 2.20.0 — zamówienie z kilku sesji (wspólna kasa FotoWyboru 0.3.0): części z jednym numerem.
+	array( 'includes/class-fz-czesci.php', "return (string) \$zam['numer'] . ( 0 === \$ktora ? '' : '-' . \$ktora );", "return (string) \$zam['numer'];", 'Części 2.20.0: to samo zdjęcie z dwóch sesji pod jedną nazwą w folderze druku (jedno zasłania drugie)' ),
+	array( 'includes/class-fz-galerie.php', 'FotoZlecenia_Folder_Builder::fs_safe( FotoZlecenia_Czesci::numer_pliku( $zam ) );', "FotoZlecenia_Folder_Builder::fs_safe( (string) \$zam['numer'] );", 'Części 2.20.0: plan druku nie bierze numeru części do nazwy pliku' ),
+	array( 'includes/class-fz-galerie.php', 'return is_wp_error( $reszta ) ? $reszta : array_merge( $zamowienia, $reszta );', 'return $zamowienia;', 'Części 2.20.0: zaznaczona jedna część nie dociąga drugiej (pół zamówienia w paczce)' ),
+	array( 'includes/class-fz-czesci.php', "                if ( ! in_array( (int) \$czesc['id'], \$sa, true ) ) {", '                if ( true ) {', 'Części 2.20.0: zaznaczone części dociągane drugi raz (podwójne pliki w paczce)' ),
+	array( 'includes/class-fz-czesci.php', 'return count( $czesci ) > 1 ? $czesci : array();', 'return $czesci;', 'Części 2.20.0: lista z jednym wpisem liczona jak zamówienie z części' ),
+	array( 'includes/class-fz-czesci.php', "return (int) array_sum( array_map( 'intval', array_column( self::lista( \$zam ), 'kwota' ) ) );", "return (int) \$zam['kwota'];", 'Części 2.20.0: kwota wpłaty = kwota jednej części (przelew na sumę bez propozycji, zła kwota na liście)' ),
+	array( 'includes/class-fz-galerie.php', "\$czeka = FotoZlecenia_Czesci::wplaty( array_values( array_filter( \$zamowienia, function ( \$z ) { return 'pending' === \$z['status']; } ) ) );", "\$czeka = array_values( array_filter( \$zamowienia, function ( \$z ) { return 'pending' === \$z['status']; } ) );", 'Części 2.20.0: propozycje wpłat liczą każdą część osobno (dwie części zużywają dwa przelewy)' ),
+	array( 'includes/class-fz-czesci.php', "} elseif ( '' !== \$klient && false === mb_strpos( \$out[ \$numer ]['klient'], \$klient ) ) {", "} elseif ( '' !== \$klient ) {", 'Części 2.20.0: to samo dziecko dwa razy w jednej wpłacie' ),
+	array( 'includes/class-fz-czesci.php', "? (int) \$zam['id'] : (int) \$czesci[0]['id'];", "? (int) \$zam['id'] : (int) \$zam['id'];", 'Części 2.20.0: klucz wpłaty = własne id części (każda część ma swój dokument)' ),
+	array( 'includes/class-fz-dokumenty-kolejka.php', "\$id = FotoZlecenia_Dokumenty_Dane::wplata( (int) \$zamowienie['id'] );", "\$id = (int) \$zamowienie['id'];", 'Części 2.20.0: każda część zakłada dokument na całą wpłatę (dwa potwierdzenia jednej sprzedaży)' ),
+	array( 'includes/class-fz-dokumenty-kolejka.php', "\$id  = 'galeria' === \$zrodlo ? FotoZlecenia_Dokumenty_Dane::wplata( \$id ) : (int) \$id;", '$id  = (int) $id;', 'Części 2.20.0: „Wystaw potwierdzenie” dla drugiej części wystawia drugi dokument' ),
+	array( 'includes/class-fz-dokumenty-dane.php', "'linie'    => \$linie,", "'linie'    => self::linie( \$z ),", 'Części 2.20.0: dokument ma pozycje tylko jednej części (cała wpłata rozłożona na nie)' ),
+	array( 'includes/class-fz-lista.php', "isset( \$out['w_woo'][ \$numer ] ) ? self::scal_czesci( \$out['w_woo'][ \$numer ], \$z ) : \$z;", '$z;', 'Części 2.20.0: kasa WooCommerce — wiersz sklepu pokazuje zdjęcia tylko jednej sesji' ),
+	array( 'includes/class-fz-odpowiedzi.php', "            \$out[ strtolower( (string) \$r['email'] ) . '|' . \$r['numer'] ] = array(", "            \$out[ strtolower( (string) \$r['email'] ) . '|' . \$r['numer'] ] ??= array(", 'Części 2.20.0: odpowiedź klienta trafia do części, do której pisaliśmy dawniej' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', "( '' === \$czesc ? '' : ' · ' . \$czesc . ' · ' . ( \$zam['sesja'] ?? '' ) )", "''", 'Części 2.20.0: w sprawdzeniu paczki dwóch części nie da się odróżnić (ten sam numer)' ),
+	array( 'includes/class-fz-druk-sprawdzenie.php', '        if ( $dociagnieta ) {', '        if ( false ) {', 'Części 2.20.0: sprawdzenie nie mówi, skąd wzięła się niezaznaczona część' ),
+	array( 'admin/class-fz-lista-galerie.php', "        if ( '' === \$opis ) {\n            return '';\n        }\n        \$kwota = number_format_i18n(", '        $kwota = number_format_i18n(', 'Części 2.20.0: znacznik części przy zamówieniu z jednej sesji' ),
+	array( 'includes/class-fz-czesci.php', "return (bool) \$dokumenty_w_uzyciu && self::pierwsza( \$zam ) !== (int) \$zam['id'];", "return self::pierwsza( \$zam ) !== (int) \$zam['id'];", 'Części 2.20.0: odsyłacz „dokument przy części 1” także przy wyłączonych dokumentach sprzedaży' ),
+	array( 'includes/class-fz-czesci.php', "return (bool) \$dokumenty_w_uzyciu && self::pierwsza( \$zam ) !== (int) \$zam['id'];", "return (bool) \$dokumenty_w_uzyciu;", 'Części 2.20.0: odsyłacz do dokumentu także przy pierwszej części i przy zamówieniu z jednej sesji' ),
+	array( 'includes/class-fz-aplikacja.php', "'sesja'   => FotoZlecenia_Czesci::sesja( \$z ),", "'sesja'   => (string) \$z['sesja'],", 'Części 2.20.0: aplikacja pokazuje dwie karty wpłat z tym samym numerem bez słowa, że to części' ),
+	array( 'includes/class-fz-czesci.php', "return 0 === self::ktora( \$zam ) ? '' : sprintf( 'To zamówienie z %d sesji — wpłata jest jedna, opłacone są wszystkie części.'", "return true ? '' : sprintf( 'To zamówienie z %d sesji — wpłata jest jedna, opłacone są wszystkie części.'", 'Części 2.20.0: komunikat po potwierdzeniu nie mówi, że opłacone są wszystkie części' ),
 );
-$dead = 0;
+$tylko   = (string) ( $argv[2] ?? '' ); // „2.20.0” = tylko kontrole z tym napisem w opisie; „--sprawdz” = sama żywotność fragmentów, bez testów.
+$sprawdz = '--sprawdz' === $tylko;
+$dead    = 0;
 foreach ( $cases as [ $rel, $from, $to, $label ] ) {
+	if ( ! $sprawdz && '' !== $tylko && false === strpos( $label, $tylko ) ) {
+		continue;
+	}
 	$file = "$repo/$rel";
 	$orig = (string) file_get_contents( $file );
 	$n    = substr_count( $orig, $from );
 	if ( 1 !== $n ) {
 		++$dead;
 		echo "!! $label: fragment wystąpił {$n}× (oczekiwano 1) — kontrola NIEWAŻNA\n";
+		continue;
+	}
+	if ( $sprawdz ) {
 		continue;
 	}
 	file_put_contents( $file, str_replace( $from, $to, $orig ) );
@@ -341,5 +371,8 @@ foreach ( $cases as [ $rel, $from, $to, $label ] ) {
 	}
 	echo ( $m[2] > 0 ? 'OK  test pada' : '!! TEST NIE PADA' ) . " — $label ({$m[1]} OK, {$m[2]} FAIL)\n";
 	$dead += $m[2] > 0 ? 0 : 1;
+}
+if ( $sprawdz ) {
+	echo count( $cases ) . " kontroli, martwych: $dead\n";
 }
 exit( $dead > 0 ? 1 : 0 );

@@ -88,9 +88,17 @@ class FotoZlecenia_Druk_Sprawdzenie {
         return $w;
     }
 
-    /** Zamówienie z galerii — wiersz z planu FotoZlecenia_Galerie::plan(). Nieopłacone nie wchodzi do paczki. */
-    public static function z_planu_galerii( array $zam, array $plan ) {
-        $w = self::pusty( '#' . ( $zam['numer'] ?? '' ) );
+    /**
+     * Zamówienie z galerii — wiersz z planu FotoZlecenia_Galerie::plan(). Nieopłacone nie wchodzi do paczki.
+     * 2.20.0: część zamówienia z kilku sesji ma przy numerze „część 1 z 2 · sesja”; dociągnięta (nie była zaznaczona)
+     * — uwagę, skąd się wzięła.
+     */
+    public static function z_planu_galerii( array $zam, array $plan, $dociagnieta = false ) {
+        $czesc = FotoZlecenia_Czesci::opis( $zam );
+        $w     = self::pusty( '#' . ( $zam['numer'] ?? '' ) . ( '' === $czesc ? '' : ' · ' . $czesc . ' · ' . ( $zam['sesja'] ?? '' ) ) );
+        if ( $dociagnieta ) {
+            $w['ostrzezenia'][] = 'Dołożona sama — to część tego samego zamówienia (jedna paczka do klienta).';
+        }
         if ( 'paid' !== ( $zam['status'] ?? '' ) ) {
             $w['ostrzezenia'][] = 'Nieopłacone — nie wejdzie do paczki.';
             $w['poza']          = self::POZA_NIEOPLACONE;

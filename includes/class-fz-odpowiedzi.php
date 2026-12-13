@@ -263,8 +263,14 @@ class FotoZlecenia_Odpowiedzi {
     /** @return array<string, array{galeria_id: int, numer: string}> wiadomości do klientów: „email|numer” → zamówienie */
     private static function wyslane() {
         global $wpdb;
+        // 2.20.0: części jednego zamówienia mają ten sam numer i adres — odpowiedź trafia do części, do której pisaliśmy ostatnio.
+        return self::mapa_wyslanych( (array) $wpdb->get_results( 'SELECT galeria_id, numer, email, MAX(id) AS ostatnia FROM ' . FotoZlecenia_Wiadomosci::tabela() . " WHERE od_klienta = 0 AND email <> '' GROUP BY galeria_id, numer, email ORDER BY ostatnia", ARRAY_A ) );
+    }
+
+    /** @param list<array> $wiersze zamówienia, do których pisaliśmy, od pisanego najdawniej — przy tym samym adresie i numerze wygrywa ostatnie */
+    public static function mapa_wyslanych( array $wiersze ) {
         $out = array();
-        foreach ( (array) $wpdb->get_results( 'SELECT DISTINCT galeria_id, numer, email FROM ' . FotoZlecenia_Wiadomosci::tabela() . " WHERE od_klienta = 0 AND email <> ''", ARRAY_A ) as $r ) {
+        foreach ( $wiersze as $r ) {
             $out[ strtolower( (string) $r['email'] ) . '|' . $r['numer'] ] = array( 'galeria_id' => (int) $r['galeria_id'], 'numer' => (string) $r['numer'] );
         }
         return $out;

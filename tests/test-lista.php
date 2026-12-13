@@ -21,6 +21,9 @@ $galerie = array(
 	$gal( 3, 'pak', 'P3', 'paid', '2026-11-23 09:00:00', 'Janek M', 'Przedszkole Bałtycka' ),
 );
 $r = FotoZlecenia_Lista::rozdziel( $galerie, array() );
+$fz_cz = static fn ( int $id, string $sesja, string $plik ): array => array( 'linie' => array( array( 'nazwa' => $plik ) ), 'kwota' => 3000 ) + $gal( $id, 'woo', '2400', 'paid', '2026-12-10 10:00:00', 'Zosia K', $sesja );
+$fz_w  = FotoZlecenia_Lista::rozdziel( array( $fz_cz( 9, 'Wiosenna 2026', 'b.jpg' ), $fz_cz( 8, 'Zimowa 2025', 'a.jpg' ), $fz_cz( 7, 'Jesienna 2025', 'c.jpg' ) ), array() )['w_woo'];
+t_assert( '2.20.0: części jednego zamówienia w kasie Woo (od najnowszej, jak z API) → jeden wiersz sklepu z pozycjami wszystkich sesji, od pierwszej części', array( count( $fz_w ), $fz_w[2400]['id'] ?? null, array_column( $fz_w[2400]['linie'] ?? array(), 'nazwa' ), $fz_w[2400]['sesja'] ?? null, $fz_w[2400]['kwota'] ?? null ), array( 1, 7, array( 'c.jpg', 'a.jpg', 'b.jpg' ), 'Jesienna 2025 + Zimowa 2025 + Wiosenna 2026', 9000 ) );
 t_assert( 'zamówienie z galerii w kasie Woo = wiersz sklepu (oznaczenie, nie drugi wiersz)', array( count( $r['w_woo'] ), $r['w_woo'][ (string) 2348 ]['id'] ?? null, array_column( $r['osobne'], 'id' ) ), array( 1, 1, array( 2, 3 ) ) );
 t_assert( 'filtr statusu sklepu: „w trakcie realizacji” = opłacone z galerii', array_column( FotoZlecenia_Lista::rozdziel( $galerie, array( 'status' => 'wc-processing' ) )['osobne'], 'id' ), array( 2, 3 ) );
 t_assert( 'filtr statusu sklepu: „wstrzymane” = czeka na wpłatę (FC bez wpłaty nie ma tu nic)', FotoZlecenia_Lista::rozdziel( $galerie, array( 'status' => 'wc-on-hold' ) )['osobne'], array() );

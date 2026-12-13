@@ -90,7 +90,7 @@ class FotoZlecenia_Lista_Galerie {
             echo '<td><input type="checkbox" class="pjo-pack-cb" value="" data-galeria="' . (int) $z['id'] . '" title="' . esc_attr__( 'Zaznacz do folderu druku (tylko opłacone)', 'fotozlecenia' ) . '"></td>';
         }
         echo '<td><button class="pjo-expand-btn" data-order="' . esc_attr( $id ) . '" title="' . esc_attr__( 'Pokaż zdjęcia zamówienia', 'fotozlecenia' ) . '">+</button></td>';
-        echo '<td>' . esc_html( get_date_from_gmt( $z['utworzone'], 'Y-m-d' ) ) . '</td><td>#' . esc_html( $z['numer'] ) . self::kasa_ref_html( $z ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- kasa_ref_html() składa z esc_*.
+        echo '<td>' . esc_html( get_date_from_gmt( $z['utworzone'], 'Y-m-d' ) ) . '</td><td>#' . esc_html( $z['numer'] ) . self::kasa_ref_html( $z ) . self::czesc_html( $z, 0 === FotoZlecenia_Czesci::ktora( $z ) ? '' : admin_url( 'admin.php?page=' . FotoZlecenia_Orders_Dashboard::PAGE_SLUG . '&search=' . rawurlencode( (string) $z['numer'] ) ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- kasa_ref_html() i czesc_html() składają z esc_*.
         echo '<td>' . esc_html( $z['klient'] ) . ' ' . self::znacznik( $z ) . ( $is_worker ? '' : self::kupujacy_html( $z ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- znacznik() i kupujacy_html() składają z esc_*.
         if ( ! $is_worker ) {
             echo '<td>' . self::kontakt_html( $z ) . '</td><td><strong>' . esc_html( number_format_i18n( $z['kwota'] / 100, 2 ) ) . ' zł</strong></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- kontakt_html() składa z esc_*.
@@ -98,8 +98,12 @@ class FotoZlecenia_Lista_Galerie {
             echo '<td>' . esc_html( self::KASY[ $z['kasa'] ] ?? $z['kasa'] ) . '</td>';
         }
         $dokumenty = ! $is_worker && 'pak' !== $z['kasa']; // 2.18.0: pakiet opłacony z góry nie ma wpłaty w sklepie.
-        echo '<td>' . ( $dokumenty ? FotoZlecenia_Dokumenty_Panel::znacznik( 'galeria', $z['id'] ) : '' ) . '</td><td>' . ( $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::przycisk( $id, FotoZlecenia_Wiadomosci::nowe_odpowiedzi()[ (int) $z['id'] ]['ile'] ?? 0 ) . ' ' ) . ( '' === $paczka ? '' : '<span class="pjo-batch-badge" data-fz-w-paczce>🖨 ' . esc_html( $paczka ) . '</span>' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- znacznik() i przycisk() składają z esc_*.
+        $u_innej   = $dokumenty && FotoZlecenia_Czesci::pierwsza( $z ) !== (int) $z['id']; // 2.20.0: dokument jest jeden na wpłatę — przy pierwszej części.
+        $odsylacz  = $u_innej && FotoZlecenia_Czesci::odsylacz_dokumentu( $z, FotoZlecenia_Kwitek::wlaczone() ); // Bez dokumentów w użyciu nie ma do czego odsyłać.
+        $dokumenty = $dokumenty && ! $u_innej;
+        echo '<td>' . ( $dokumenty ? FotoZlecenia_Dokumenty_Panel::znacznik( 'galeria', $z['id'] ) : ( $odsylacz ? '<small data-fz-dok-czesc>' . esc_html__( 'dokument przy części 1', 'fotozlecenia' ) . '</small>' : '' ) ) . '</td><td>' . ( $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::przycisk( $id, FotoZlecenia_Wiadomosci::nowe_odpowiedzi()[ (int) $z['id'] ]['ile'] ?? 0 ) . ' ' ) . ( '' === $paczka ? '' : '<span class="pjo-batch-badge" data-fz-w-paczce>🖨 ' . esc_html( $paczka ) . '</span>' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- znacznik() i przycisk() składają z esc_*.
         $panel      = $dokumenty ? FotoZlecenia_Dokumenty_Panel::panel( 'galeria', $z['id'], 'paid' === $z['status'] ) : '';
+        $panel      = $odsylacz ? '<p class="fz-wiad-do" data-fz-dok-czesc-opis>' . esc_html__( 'Dokument sprzedaży jest jeden na całą wpłatę — wystawisz go i znajdziesz przy części 1 tego zamówienia.', 'fotozlecenia' ) . '</p>' : $panel;
         $wiadomosci = $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'galeria', (int) $z['id'] ); // 2.7.0
         echo '<tr id="pjo-items-' . esc_attr( $id ) . '" class="pjo-line-items-row" style="display:none;"><td colspan="' . ( $is_worker ? 6 : 11 ) . '"><div class="pjo-line-items-content" data-loaded="1">' . self::linie_html( $z ) . '</div>' . $panel . $wiadomosci . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- linie_html() i panel() składają z esc_*.
     }
@@ -107,6 +111,21 @@ class FotoZlecenia_Lista_Galerie {
     /** Oznaczenie „z galerii: sesja” przy kliencie (także na wierszu sklepu z kasy WooCommerce). */
     public static function znacznik( array $z ) {
         return '<span class="pjo-galeria-badge" data-fz-galeria="' . (int) $z['id'] . '" title="' . esc_attr( $z['sesja'] ) . '">🖼 ' . esc_html__( 'z galerii', 'fotozlecenia' ) . '</span><br><small style="color:#646970">' . esc_html( $z['sesja'] ) . '</small>';
+    }
+
+    /**
+     * Zamówienie z kilku sesji (2.20.0, API zleceń 10): która to część, kwota całej wpłaty i link do listy z samymi
+     * częściami tego zamówienia (lista po numerze). Sesja części stoi w kolumnie „Klient”. Jedna sesja → nic.
+     *
+     * @param string $url lista zamówień wyszukana po numerze
+     */
+    public static function czesc_html( array $z, $url ) {
+        $opis = FotoZlecenia_Czesci::opis( $z );
+        if ( '' === $opis ) {
+            return '';
+        }
+        $kwota = number_format_i18n( FotoZlecenia_Czesci::kwota_wplaty( $z ) / 100, 2 );
+        return '<br><small data-fz-czesc="' . esc_attr( FotoZlecenia_Czesci::ktora( $z ) . '/' . count( FotoZlecenia_Czesci::lista( $z ) ) ) . '"><a href="' . esc_url( $url ) . '" title="' . esc_attr__( 'Pokaż wszystkie części tego zamówienia', 'fotozlecenia' ) . '">' . esc_html( $opis ) . '</a> · ' . esc_html( sprintf( 'wpłata razem %s zł', $kwota ) ) . '</small>';
     }
 
     /** Imię i nazwisko kupującego z kasy (2.18.0, API zleceń 9) — w kolumnie „Klient” są dzieci z zamówienia. */
@@ -141,7 +160,7 @@ class FotoZlecenia_Lista_Galerie {
         $html .= '' === $propozycja ? '' : '<br><strong data-fz-propozycja="' . esc_attr( $propozycja ) . '">Wpłata z wyciągu: ' . esc_html( mysql2date( 'd.m.Y', $propozycja ) ) . '</strong>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:4px"><input type="hidden" name="action" value="fotozlecenia_galerie_potwierdz"><input type="hidden" name="zamowienie" value="' . (int) $z['id'] . '">';
         $html .= wp_nonce_field( 'fotozlecenia_galerie_potwierdz_' . (int) $z['id'], '_wpnonce', true, false );
-        $html .= '<button class="button button-small" data-fz-potwierdz onclick="return confirm(' . esc_attr( wp_json_encode( 'Potwierdzić wpłatę za zamówienie #' . $z['numer'] . '?' ) ) . ')">Potwierdź wpłatę</button></form>';
+        $html .= '<button class="button button-small" data-fz-potwierdz onclick="return confirm(' . esc_attr( wp_json_encode( trim( 'Potwierdzić wpłatę za zamówienie #' . $z['numer'] . '? ' . FotoZlecenia_Czesci::przed_wplata( $z ) ) ) ) . ')">Potwierdź wpłatę</button></form>';
         return $html;
     }
 

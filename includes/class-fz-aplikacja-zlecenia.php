@@ -58,7 +58,7 @@ class FotoZlecenia_Aplikacja_Zlecenia {
             'id'     => (int) $z['id'],
             'numer'  => (string) $z['numer'],
             'klient' => (string) $z['klient'],
-            'sesja'  => (string) $z['sesja'],
+            'sesja'  => FotoZlecenia_Czesci::sesja( $z ), // 2.20.0: „· część 1 z 2”.
             'kiedy'  => (string) $data,
             'status' => (string) $status,
             'sztuk'  => $sztuk,

@@ -128,7 +128,7 @@ class FotoZlecenia_Aplikacja {
             'numer'   => (string) $z['numer'],
             'kwota'   => (int) $z['kwota'],
             'klient'  => (string) $z['klient'],
-            'sesja'   => (string) $z['sesja'],
+            'sesja'   => FotoZlecenia_Czesci::sesja( $z ), // 2.20.0: „· część 1 z 2” przy zamówieniu z kilku sesji.
             'kiedy'   => (string) $data,
             'cyfrowa' => $cyfrowa,
             'pozycji' => $sztuk,

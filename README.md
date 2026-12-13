@@ -17,6 +17,12 @@ Od 2.19.0 do folderu druku idą tylko zamówienia z odbitkami: same JPG, pliki R
 paczką (bez numeru wydruku), więc „zaznacz wszystkie” → „Zbuduj NOWY folder druku” jest bezpieczne. Od 2.19.1 pomija
 też zamówienia z numerem wydruku innej paczki (bez podwójnego druku); „Dodaj” do tej samej paczki je przyjmuje.
 
+**Zamówienie z kilku sesji (2.20.0, FotoWybór 0.3.0, kontrakt zleceń 10):** rodzic płaci raz za zdjęcia z kilku sesji,
+a na liście stoi po jednym zamówieniu na sesję, z tym samym numerem z kasy — „część 1 z 2” przy numerze, z kwotą całej
+wpłaty. „Potwierdź wpłatę” na jednej części opłaca wszystkie. Folder druku bierze zawsze całe zamówienie (zaznaczona
+część dociąga resztę), a pliki części mają w nazwie `900-1`, `900-2`. Dokument sprzedaży jest jeden na wpłatę, przy
+pierwszej części. Logika: `includes/class-fz-czesci.php`.
+
 **Usuń zaznaczone (2.5.0):** zaznaczone zamówienia (np. testowe) usuwa przycisk w pasku zaznaczonych. Sklep i spoza
 sklepu → kosz WooCommerce (do przywrócenia), zamówienia z galerii usuwa FotoWybór: najpierw w kasie (Woo do kosza, Fluent Cart
 na stałe — prawdziwego opłaconego FC nie usunie, testowe tak; pakiet z góry wraca do wolnych), potem swoje dane. Odmowa =
@@ -247,6 +253,13 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   Potem druga runda „zaznacz wszystkie” (nic do druku) i „Dodaj” do tej samej paczki (tylko sprawdzenie).
     #   Kontrola negatywna: ten sam przebieg na 2.18.1 → 4 sprawdzenia padają (JPG i RAW w tabeli paczki i z numerem wydruku);
     #   na 2.19.0 padają sprawdzenia STARY i drugiej rundy (zamówienie z paczki budowane drugi raz).
+    # 2.20.0 — zamówienie z kilku sesji (części). Zamówienie zakłada E2E FotoPanelu (`e2e-kasa.ps1 -Test rodzic0300`),
+    #   id części wypisuje `wp eval-file ~/rodzic-0300.php stan` (linie „część: id=…”, pierwsza część = niższe id):
+    tests\staging\e2e-zlecenia.ps1 czesci <ciasteczka> <zrzuty> <ID_1> <ID_2> [edge|firefox]
+    #   Lista: znacznik „część n z 2” z kwotą wpłaty, link do obu części; „Potwierdź wpłatę” przy drugiej części opłaca obie.
+    #   Druk: zaznaczona sama druga część → sprawdzenie pokazuje obie, pierwsza z uwagą „Dołożona sama” (test nie klika „Buduj”).
+    #   Kontrola negatywna: jako ID_2 zamówienie z jednej sesji → padają sprawdzenia numeru i znacznika części.
+    #   Wdrożenie (trzy paczki razem): tools/sesje-wdrozenie-fz2200.sh <domena> kopia | wgraj | stan | sprzataj
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

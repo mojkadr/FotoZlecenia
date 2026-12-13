@@ -1,5 +1,36 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.20.0] — 2026-12-13 — zamówienie z kilku sesji
+
+Do pary z FotoWyborem 0.3.0 (wspólna kasa, kontrakt zleceń 10). Rodzic płaci raz za zdjęcia z kilku sesji, a na liście
+stoi po jednym zamówieniu na sesję — wszystkie z tym samym numerem z kasy („części”).
+
+### Added
+- **Znacznik części na liście:** przy numerze „część 1 z 2” (link pokazuje wszystkie części tego zamówienia) i kwota
+  całej wpłaty — do porównania z przelewem. Sesja części stoi jak dotąd przy kliencie.
+- **Folder druku bierze całe zamówienie.** Zaznaczenie jednej części dociąga pozostałe („Zbuduj NOWY” i „Dodaj”),
+  a sprawdzenie przed budowaniem pokazuje je z uwagą, że dołożyły się same. Pliki części mają w nazwie numer z dopiskiem
+  (`15x23-2x_900-1_…`, `…_900-2_…`), więc to samo `01_AB.jpg` z dwóch sesji nie zasłania się w folderze formatu.
+- **Jeden dokument sprzedaży na wpłatę.** Potwierdzenie albo faktura z Kwitka powstaje raz, przy pierwszej części:
+  pozycje wszystkich sesji, kwota całej wpłaty, jeden numer zamówienia. Przy pozostałych częściach lista mówi „dokument
+  przy części 1” — tylko gdy dokumenty są w użyciu (podłączony Kwitek); bez nich nie ma do czego odsyłać.
+
+### Changed
+- „Potwierdź wpłatę” przy części pyta o całą kwotę i mówi, że opłacone będą wszystkie części (wpłata jest jedna).
+  Tak samo komunikat po potwierdzeniu, także w aplikacji.
+- Propozycje wpłat z wyciągu: części to jeden przelew. Dopasowanie po kwocie bierze sumę części, a dwie części nie
+  zużywają dwóch przelewów z tym samym numerem.
+- Aplikacja: karta wpłaty i karta zlecenia mają przy sesji „· część 1 z 2”.
+- Odpowiedź klienta na wiadomość trafia do tej części, do której pisaliśmy ostatnio (części mają ten sam numer i adres).
+- Kasa WooCommerce: części jednego zamówienia stoją na jednym wierszu sklepu z pozycjami wszystkich sesji.
+
+### Notes
+- „Usuń zaznaczone” na jednej części usuwa całe zamówienie (wszystkie części) — w kasie jest ono jedno.
+- Znaczek „🖨 w paczce” i status realizacji są osobne dla każdej części.
+- Ze starszym FotoWyborem (kontrakt 9 i niżej) nic się nie zmienia: części nie ma.
+- `tests/negative-controls.php` przyjmuje drugi argument: napis z opisu (np. `"2.20.0"`) albo `--sprawdz` (sama
+  żywotność fragmentów, bez odpalania testów).
+
 ## [2.19.1] — 2026-12-13 — bez podwójnego druku
 
 ### Fixed
