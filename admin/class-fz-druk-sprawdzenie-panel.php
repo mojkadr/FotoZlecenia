@@ -4,6 +4,7 @@
  * dokąd pójdą pliki, ile ich jest, których brakuje w magazynie i co jest pomijane — dopiero „Buduj” kopiuje.
  * 2.19.0: zamówienia bez odbitek (same JPG, pliki RAW) i nieopłacone z galerii — jedna linia „Poza paczką” pod tabelą.
  * 2.19.1: w tej linii także zamówienia z numerem wydruku innej paczki („Dodaj” do tej samej paczki je przyjmuje).
+ * 2.21.0: czekające na wpłatę można dodać do paczki na własne ryzyko — pole przy numerze i „Dodaj zaznaczone mimo braku wpłaty”.
  * Zastępuje podgląd 🗂 w wierszu zamówienia: działa także dla zamówień z galerii i niczego nie skanuje bez potrzeby
  * (spis magazynu zapamiętany bez limitu wieku; pełny skan tylko gdy pliku brakuje, a spis jest stary).
  *
@@ -60,7 +61,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
         }
         $batch   = sanitize_text_field( wp_unslash( is_string( $_POST['batch_number'] ?? null ) ? $_POST['batch_number'] : '' ) );
         $cel     = FotoZlecenia_Galerie_Druk::print_root();
-        $galeria = self::galeria( $gal, $cel, $batch );
+        $galeria = self::galeria( $gal, $cel, $batch, FotoZlecenia_Lista_Galerie::bez_wplaty_z_posta() );
         $sklep   = array() === $ids
             ? array( 'wiersze' => array(), 'kontekst' => $galeria['kontekst'], 'spis' => null )
             : self::sklep( $ids, ! empty( $_POST['refresh'] ), $galeria['kontekst'], $batch );
@@ -120,7 +121,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
      *
      * @return array{wiersze: list<array>, kontekst: array, blad: string}
      */
-    private static function galeria( array $gal, $cel, $batch ) {
+    private static function galeria( array $gal, $cel, $batch, array $bez_wplaty ) {
         $out = array( 'wiersze' => array(), 'kontekst' => array(), 'blad' => '' );
         if ( array() === $gal ) {
             return $out;
@@ -134,10 +135,10 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
         $zamowienia  = is_wp_error( $z_czesciami ) ? $zamowienia : $z_czesciami;
         $mapa = FotoZlecenia_Galerie_Druk::zbudowane(); // 2.19.1: już w innej paczce.
         foreach ( $zamowienia as $zam ) {
-            $w                = FotoZlecenia_Druk_Sprawdzenie::z_planu_galerii( $zam, FotoZlecenia_Galerie::plan( $zam, $cel ), ! in_array( (int) $zam['id'], $gal, true ) );
+            $w                = FotoZlecenia_Druk_Sprawdzenie::z_planu_galerii( $zam, FotoZlecenia_Galerie::plan( $zam, $cel ), ! in_array( (int) $zam['id'], $gal, true ), FotoZlecenia_Galerie_Druk::idzie_do_druku( $zam, $bez_wplaty ) );
             $out['wiersze'][] = FotoZlecenia_Druk_Sprawdzenie::oznacz_paczke( $w, $mapa[ (int) $zam['id'] ] ?? '', $batch );
         }
-        $oplacone        = array_values( array_filter( $zamowienia, function ( $z ) { return 'paid' === $z['status']; } ) );
+        $oplacone        = FotoZlecenia_Galerie_Druk::do_druku( $zamowienia, $bez_wplaty ); // 2.21.0: z zatwierdzonymi bez wpłaty.
         $out['kontekst'] = array() === $oplacone ? array() : FotoZlecenia_Galerie_Druk::kontekst( $oplacone );
         return $out;
     }
@@ -152,7 +153,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
             var el = function(id) { return document.getElementById(id); };
             var build = el('pjo-pack-build'), append = el('pjo-pack-append'), wybrany = el('pjo-append-batch'), box = el('pjo-druk-sprawdzenie');
             if (!build || !box) return;
-            var stan = { w: { woo: [], galeria: [] }, batch: '' };
+            var stan = { w: { woo: [], galeria: [] }, batch: '', bez: [] };
             function esc(s) { return (s == null ? '' : String(s)).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
             function wybor() {
                 var out = { woo: [], galeria: [] };
@@ -168,6 +169,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                 fd.append('nonce', cfg.nonce);
                 stan.w.woo.forEach(function(id) { fd.append('order_ids[]', id); });
                 stan.w.galeria.forEach(function(id) { fd.append('galeria_ids[]', id); });
+                stan.bez.forEach(function(id) { fd.append('bez_wplaty[]', id); }); // 2.21.0: zatwierdzone do druku bez wpłaty.
                 Object.keys(dodatki).forEach(function(k) { fd.append(k, dodatki[k]); });
                 return fetch(cfg.ajax, { method:'POST', credentials:'same-origin', body:fd }).then(function(r) { return r.json(); });
             }
@@ -184,15 +186,18 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
             // 2.19.0: zamówienia bez odbitek (same JPG, pliki RAW) i nieopłacone z galerii nie wchodzą do paczki — jedna linia pod tabelą.
             // 2.19.1: także zamówienia z numerem wydruku innej paczki (przy numerze — która paczka).
             var POZA = { 'bez odbitek': 'bez odbitek — same JPG lub pliki RAW, do drukarni nie idą', 'nieopłacone': 'nieopłacone', 'już w paczce': 'już w paczce — nie drukujemy drugi raz' };
+            // 2.21.0: czekające na wpłatę można dodać do paczki na własne ryzyko — pole przy numerze i przycisk; serwer sprawdza od nowa.
+            var ZGODA = '<div data-fz-druk-zgoda style="margin:6px 0;">Przelew jeszcze nie doszedł, a druk nie może czekać? Zaznacz nieopłacone przy numerach wyżej i <button type="button" class="button button-small" data-fz-druk="bez-wplaty">Dodaj zaznaczone mimo braku wpłaty</button> <span class="pjo-st-error" data-fz-druk-zgoda-uwaga></span></div>';
             function poza(wiersze) {
                 var grupy = {};
                 wiersze.forEach(function(w) { (grupy[w.poza] = grupy[w.poza] || []).push(w); });
                 return '<div class="pjo-druk-poza" data-fz-druk-poza style="margin:6px 0;color:#646970;">Poza paczką (' + wiersze.length + '): '
                     + Object.keys(grupy).map(function(k) {
                         return '<span data-fz-druk-poza-powod="' + esc(k) + '">' + esc(POZA[k] || k) + ': ' + grupy[k].map(function(w) {
-                            return '<strong data-fz-druk-poza-numer>' + esc(w.numer) + '</strong>' + (w.paczka ? ' (🖨 <span data-fz-druk-poza-paczka>' + esc(w.paczka) + '</span>)' : '');
+                            var numer = '<strong data-fz-druk-poza-numer>' + esc(w.numer) + '</strong>' + (w.paczka ? ' (🖨 <span data-fz-druk-poza-paczka>' + esc(w.paczka) + '</span>)' : '');
+                            return w.galeria ? '<label style="white-space:nowrap;"><input type="checkbox" data-fz-druk-bez-wplaty value="' + parseInt(w.galeria, 10) + '"> ' + numer + '</label>' : numer;
                         }).join(', ') + '</span>';
-                    }).join(' · ') + '</div>';
+                    }).join(' · ') + '</div>' + (wiersze.some(function(w) { return w.galeria; }) ? ZGODA : '');
             }
             function sprawdzone(d) {
                 var cel = d.cel + '/' + (d.batch ? d.batch : (d.prefiks ? d.prefiks + '…' : '{nowy numer}'));
@@ -206,6 +211,8 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                 if (wPaczce.length) html += '<table class="pjo-build-table"><thead><tr><th>Zamówienie</th><th>Plików do druku</th><th>Brak w magazynie</th><th>Pominięte</th><th>Uwagi</th></tr></thead><tbody>' + wPaczce.map(wiersz).join('') + '</tbody></table>';
                 else html += '<div class="pjo-warn" data-fz-druk-pusto>Wśród zaznaczonych nie ma opłaconych zamówień z odbitkami, których nie ma jeszcze w paczce — nie ma czego drukować.</div>';
                 if (pozaPaczka.length) html += poza(pozaPaczka);
+                var bezWplaty = wPaczce.filter(function(w) { return w.bez_wplaty; });
+                if (bezWplaty.length) html += '<div class="pjo-warn" data-fz-druk-bez-wplaty-w-paczce="' + bezWplaty.length + '">⚠ Bez wpłaty w tej paczce: ' + bezWplaty.map(function(w) { return esc(w.numer); }).join(', ') + ' — drukujesz na własne ryzyko. Wpłatę potwierdzisz potem jak zwykle; drugi raz do druku nie pójdą.</div>';
                 html += '<div class="pjo-build-actions" style="flex-wrap:wrap;">';
                 if (d.razem.gotowe > 0) html += '<button type="button" class="button button-primary" data-fz-druk="buduj">' + (d.batch ? '➕ Dopisz' : '🗂 Buduj') + ' (' + d.razem.gotowe + ' plik.)</button>';
                 html += '<button type="button" class="button" data-fz-druk="anuluj">Anuluj</button>';
@@ -242,7 +249,7 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                 if (zajety()) return;
                 var w = wybor();
                 if (w.woo.length + w.galeria.length < 1) { blad('Najpierw zaznacz zamówienia.'); return; }
-                stan = { w: w, batch: batch };
+                stan = { w: w, batch: batch, bez: [] };
                 sprawdz(false);
             }
             build.addEventListener('click', function() { start(''); });
@@ -258,6 +265,14 @@ class FotoZlecenia_Druk_Sprawdzenie_Panel {
                 if ('buduj' === co) { buduj(); return; }
                 if ('odswiez' === co) { sprawdz(true); return; }
                 if ('lista' === co) { location.reload(); return; }
+                if ('bez-wplaty' === co) {
+                    var zgody = Array.prototype.map.call(box.querySelectorAll('[data-fz-druk-bez-wplaty]:checked'), function(c) { return c.value; });
+                    var uwaga = box.querySelector('[data-fz-druk-zgoda-uwaga]');
+                    if (!zgody.length) { if (uwaga) uwaga.textContent = 'Najpierw zaznacz przy numerach, które zamówienia dodać.'; return; }
+                    stan.bez = stan.bez.concat(zgody);
+                    sprawdz(false);
+                    return;
+                }
                 pokaz('anulowane', 'Anulowano — nic nie zostało zbudowane.');
             });
         })();

@@ -97,8 +97,9 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
 
             // 2.15.1: znaczek „nadaję dostęp” przy zamówieniu odpytuje serwer co 5 s, aż pokaże wynik (najdłużej 20 minut).
             var sledzenie = false;
-            function pokazWydanie(slot, stan, opis) {
-                slot.innerHTML = cfg.wydanie[stan] ? '<span class="fz-wydanie" data-fz-wydanie="' + esc(stan) + '" title="' + esc(opis) + '">' + esc(cfg.wydanie[stan]) + '</span>' : '';
+            // 2.21.0: po udanym nadaniu serwer daje gotowy napis (kiedy wyszedł mail) — ten sam, który lista pokaże po przeładowaniu.
+            function pokazWydanie(slot, s) {
+                slot.innerHTML = cfg.wydanie[s.stan] ? '<span class="fz-wydanie" data-fz-wydanie="' + esc(s.stan) + '"' + (s.mail ? ' data-fz-mail="' + esc(s.mail) + '"' : '') + ' title="' + esc(s.opis) + '">' + esc(s.tekst || cfg.wydanie[s.stan]) + '</span>' : '';
             }
             function sledzWydania() {
                 if (sledzenie) return;
@@ -110,14 +111,14 @@ class FotoZlecenia_Zamowienie_Reczne_Widok {
                     post({ action:'fotozlecenia_wydanie_stan', ids:w.map(function(e) { return e.parentNode.getAttribute('data-order'); }).join(',') }).then(function(j) {
                         w.forEach(function(e) {
                             var s = j.success && j.data.stany[e.parentNode.getAttribute('data-order')];
-                            if (s && s.stan !== 'w_toku') pokazWydanie(e.parentNode, s.stan, s.opis);
+                            if (s && s.stan !== 'w_toku') pokazWydanie(e.parentNode, s);
                         });
                     }).catch(function() { /* chwilowy błąd sieci albo wygasła sesja — następne pytanie za 5 s */ }).then(function() { setTimeout(pytaj, 5000); });
                 })();
             }
             window.fzWydanieWToku = function(orderId, opis) {
                 var slot = document.querySelector('.fz-wydanie-slot[data-order="' + parseInt(orderId, 10) + '"]');
-                if (slot) { pokazWydanie(slot, 'w_toku', opis); sledzWydania(); }
+                if (slot) { pokazWydanie(slot, { stan:'w_toku', opis:opis }); sledzWydania(); }
             };
             sledzWydania();
 

@@ -104,7 +104,7 @@ class FotoZlecenia_Orders_Dashboard {
         // 2.16.0: spis magazynu zapamiętany bez limitu wieku — pełny skan tylko gdy pliku brakuje, a spis jest stary.
         FotoZlecenia_Druk_Sprawdzenie_Panel::plany( $qnap, $ids );
 
-        $res = FotoZlecenia_Folder_Builder::execute_bulk( $ids, $qnap, FotoZlecenia_Galerie_Druk::kontekst_dla( $gal ) );
+        $res = FotoZlecenia_Folder_Builder::execute_bulk( $ids, $qnap, FotoZlecenia_Galerie_Druk::kontekst_dla( $gal, FotoZlecenia_Lista_Galerie::bez_wplaty_z_posta() ) );
         $qnap->logout();
         if ( isset( $res['error'] ) ) {
             wp_send_json_error( array( 'message' => $res['error'] ) );
@@ -150,7 +150,7 @@ class FotoZlecenia_Orders_Dashboard {
         );
         // 2.16.0: które pliki nie weszły do paczki (wcześniej sama liczba błędów).
         $out['bledy_lista'] = null === $res ? array() : FotoZlecenia_Druk_Sprawdzenie::bledy_z_wynikow( (array) $res['results'] );
-        $g = empty( $gal ) ? null : FotoZlecenia_Lista_Galerie::zbuduj( $gal, $batch );
+        $g = empty( $gal ) ? null : FotoZlecenia_Lista_Galerie::zbuduj( $gal, $batch, FotoZlecenia_Lista_Galerie::bez_wplaty_z_posta() );
         if ( is_wp_error( $g ) && null !== $res && in_array( $g->get_error_code(), array( 'fotozlecenia_bez_odbitek', 'fotozlecenia_brak_oplaconych', 'fotozlecenia_juz_w_paczce' ), true ) ) {
             $g = null; // 2.19.0: zaznaczone zamówienia z galerii bez odbitek, nieopłacone albo (2.19.1) już w paczce — poza paczką, to nie błąd.
         }
@@ -588,6 +588,8 @@ class FotoZlecenia_Orders_Dashboard {
         .pjo-manual-badge.pjo-rodzaj-raw { background:#1f2937; }
         .fz-wydanie { background:#b45309; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; cursor:help; margin-left:4px; white-space:nowrap; }
         .fz-wydanie[data-fz-wydanie="gotowe"] { background:#15803d; }
+        .fz-wydanie[data-fz-mail] { white-space:normal; display:inline-block; margin-top:2px; }
+        .fz-wydanie[data-fz-mail="brak"] { background:#b45309; }
         .fz-wydanie[data-fz-wydanie="blad"] { background:#b91c1c; }
         .pjo-galeria-badge { background:#7c3aed; color:#fff; padding:1px 6px; border-radius:3px; font-size:11px; margin-left:4px; white-space:nowrap; }
         .pjo-line-item .pjo-thumbs { display:flex; flex-wrap:wrap; gap:4px; max-width:60%; }
@@ -985,7 +987,7 @@ class FotoZlecenia_Orders_Dashboard {
                     <span class="pjo-manual-badge" title="<?php esc_attr_e( 'Zamówienie dodane ręcznie (spoza sklepu WWW)', 'fotozlecenia' ); ?>">✍ <?php _e( 'spoza sklepu', 'fotozlecenia' ); ?></span>
                     <?php echo FotoZlecenia_Zamowienie_Reczne::znaczek( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stałe teksty przez htmlspecialchars. ?>
                 <?php endif; ?>
-                <?php echo FotoZlecenia_Zamowienie_Reczne::znaczek_wydania( FotoZlecenia_Zamowienie_Reczne::stan_wydania( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA ), time() ), $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stałe teksty i htmlspecialchars. ?>
+                <?php echo FotoZlecenia_Zamowienie_Reczne::znaczek_wydania( FotoZlecenia_Zamowienie_Reczne_Panel::stan_zamowienia( $order ), $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stałe teksty i htmlspecialchars. ?>
                 <?php echo null === $galeria ? '' : FotoZlecenia_Lista_Galerie::znacznik( $galeria ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
                 <?php if ( $dup ) : ?>
                     <?php

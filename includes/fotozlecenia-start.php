@@ -109,6 +109,7 @@ class FotoZlecenia_Plugin {
         // Accounting (v1.0.x)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-pjo-bank-statement.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-zamowienie-reczne.php'; // 2.15.0: rodzaje zamówień spoza sklepu (raport pomija prywatne)
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-wydanie.php'; // 2.21.0: trwały ślad nadania dostępu (znaczek z datą maila)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-accounting-table-generator.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-excel-exporter.php';
 

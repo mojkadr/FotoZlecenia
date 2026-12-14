@@ -87,7 +87,7 @@ class FotoZlecenia_Lista_Galerie {
         $klasa  = 'paid' === $z['status'] ? FotoZlecenia_Realizacja::klasa( $z['realizacja'] ?? '' ) : '';
         echo '<tr class="' . esc_attr( '' === $klasa ? ( self::KLASA[ $z['status'] ] ?? '' ) : $klasa ) . '" data-fz-galeria-wiersz="' . (int) $z['id'] . '" data-fz-numer="' . esc_attr( $z['numer'] ) . '" data-fz-stan="' . esc_attr( $z['status'] ) . '">';
         if ( ! $is_worker ) {
-            echo '<td><input type="checkbox" class="pjo-pack-cb" value="" data-galeria="' . (int) $z['id'] . '" title="' . esc_attr__( 'Zaznacz do folderu druku (tylko opłacone)', 'fotozlecenia' ) . '"></td>';
+            echo '<td><input type="checkbox" class="pjo-pack-cb" value="" data-galeria="' . (int) $z['id'] . '" title="' . esc_attr__( 'Zaznacz do folderu druku (nieopłacone wejdzie dopiero po zatwierdzeniu w sprawdzeniu paczki)', 'fotozlecenia' ) . '"></td>';
         }
         echo '<td><button class="pjo-expand-btn" data-order="' . esc_attr( $id ) . '" title="' . esc_attr__( 'Pokaż zdjęcia zamówienia', 'fotozlecenia' ) . '">+</button></td>';
         echo '<td>' . esc_html( get_date_from_gmt( $z['utworzone'], 'Y-m-d' ) ) . '</td><td>#' . esc_html( $z['numer'] ) . self::kasa_ref_html( $z ) . self::czesc_html( $z, 0 === FotoZlecenia_Czesci::ktora( $z ) ? '' : admin_url( 'admin.php?page=' . FotoZlecenia_Orders_Dashboard::PAGE_SLUG . '&search=' . rawurlencode( (string) $z['numer'] ) ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- kasa_ref_html() i czesc_html() składają z esc_*.
@@ -258,16 +258,22 @@ class FotoZlecenia_Lista_Galerie {
         return array_values( array_unique( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['galeria_ids'] ?? array() ) ) ) ) );
     }
 
+    /** Zamówienia z galerii zatwierdzone do druku bez wpłaty (`bez_wplaty[]`, 2.21.0). @return int[] */
+    public static function bez_wplaty_z_posta() {
+        return array_values( array_unique( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['bez_wplaty'] ?? array() ) ) ) ) );
+    }
+
     /**
      * Paczka z zamówień z galerii: do numeru z budowania zamówień sklepu albo nowa. Wynik w kształcie odpowiedzi
      * budowania listy (`batch_number`, `orders`, `copied`, `errors`, `base_path`).
      *
      * @param int[]       $ids
      * @param string|null $batch
+     * @param int[]       $bez_wplaty zatwierdzone do druku bez wpłaty (2.21.0)
      * @return array|WP_Error
      */
-    public static function zbuduj( array $ids, $batch ) {
-        $d = FotoZlecenia_Galerie_Druk::zbuduj( $ids, $batch );
+    public static function zbuduj( array $ids, $batch, array $bez_wplaty = array() ) {
+        $d = FotoZlecenia_Galerie_Druk::zbuduj( $ids, $batch, $bez_wplaty );
         if ( is_wp_error( $d ) ) {
             return $d;
         }

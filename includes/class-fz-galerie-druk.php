@@ -86,6 +86,34 @@ class FotoZlecenia_Galerie_Druk {
         } ) );
     }
 
+    /**
+     * Czy zamówienie z galerii idzie do druku (2.21.0). Opłacone — zawsze. Czekające na wpłatę — tylko gdy fotograf
+     * zatwierdził druk bez wpłaty przy nim albo przy innej części tej samej wpłaty (jedna wpłata = jedna paczka).
+     * Anulowane — nigdy.
+     *
+     * @param int[] $bez_wplaty zamówienia zatwierdzone do druku bez wpłaty
+     */
+    public static function idzie_do_druku( array $zam, array $bez_wplaty ) {
+        $status = (string) ( $zam['status'] ?? '' );
+        if ( 'pending' !== $status ) {
+            return 'paid' === $status;
+        }
+        $wplata = array_merge( array( (int) ( $zam['id'] ?? 0 ) ), array_map( 'intval', array_column( FotoZlecenia_Czesci::lista( $zam ), 'id' ) ) );
+        return array() !== array_intersect( $wplata, $bez_wplaty );
+    }
+
+    /** Zamówienia, które idą do druku: opłacone i zatwierdzone bez wpłaty (2.21.0). @return list<array> */
+    public static function do_druku( array $zamowienia, array $bez_wplaty ) {
+        return array_values( array_filter( $zamowienia, function ( $z ) use ( $bez_wplaty ) {
+            return self::idzie_do_druku( $z, $bez_wplaty );
+        } ) );
+    }
+
+    /** Filtr statusu w zapytaniu o zamówienia do druku: bez zatwierdzeń same opłacone (jak do 2.20.0). */
+    public static function status_do_druku( array $bez_wplaty ) {
+        return array() === $bez_wplaty ? 'paid' : 'all';
+    }
+
     /** Kontekst numeru wydruku z nazwy sesji: „Motylki — jesień 2026, Bałtycka” → klient „Motylki”, rok 2026. */
     public static function kontekst( array $zamowienia ) {
         $sesja = (string) ( $zamowienia[0]['sesja'] ?? '' );
@@ -105,42 +133,63 @@ class FotoZlecenia_Galerie_Druk {
      *
      * @param int[] $ids
      */
-    public static function kontekst_dla( array $ids ) {
+    public static function kontekst_dla( array $ids, array $bez_wplaty = array() ) {
         if ( array() === $ids ) {
             return array();
         }
-        $zamowienia = FotoZlecenia_Galerie::zamowienia( array( 'ids' => $ids, 'status' => 'paid', 'limit' => count( $ids ) ) );
-        $zamowienia = is_wp_error( $zamowienia ) ? array() : self::z_odbitkami( $zamowienia );
+        $zamowienia = FotoZlecenia_Galerie::zamowienia( array( 'ids' => $ids, 'status' => self::status_do_druku( $bez_wplaty ), 'limit' => count( $ids ) ) );
+        $zamowienia = is_wp_error( $zamowienia ) ? array() : self::z_odbitkami( self::do_druku( $zamowienia, $bez_wplaty ) );
         return array() === $zamowienia ? array() : self::kontekst( $zamowienia );
     }
 
     /**
-     * Buduje paczkę z opłaconych zamówień z galerii (nowy numer albo dopisanie do istniejącego).
+     * Buduje paczkę z opłaconych zamówień z galerii (nowy numer albo dopisanie do istniejącego). 2.21.0: także
+     * z czekających na wpłatę, które fotograf zatwierdził do druku bez wpłaty.
      *
      * @param int[]       $ids
-     * @param string|null $batch istniejący numer wydruku (dopisanie) albo null (nowy)
+     * @param string|null $batch      istniejący numer wydruku (dopisanie) albo null (nowy)
+     * @param int[]       $bez_wplaty zamówienia zatwierdzone do druku bez wpłaty
      * @return array|WP_Error {numer, folder, skopiowane, pominiete, wyniki, dodatki, pominiete_linie}
      */
-    public static function zbuduj( array $ids, $batch = null ) {
-        $zamowienia = FotoZlecenia_Galerie::zamowienia( array( 'ids' => $ids, 'status' => 'paid', 'limit' => count( $ids ) ) );
+    public static function zbuduj( array $ids, $batch = null, array $bez_wplaty = array() ) {
+        $zamowienia = self::wybierz( $ids, (string) $batch, $bez_wplaty );
+        return is_wp_error( $zamowienia ) ? $zamowienia : self::skopiuj( $zamowienia, $batch );
+    }
+
+    /**
+     * Zamówienia do paczki z zaznaczonych: opłacone i zatwierdzone bez wpłaty (2.21.0), z dociągniętymi częściami tej
+     * samej wpłaty (2.20.0), tylko z odbitkami (2.19.0), bez tych z numerem wydruku innej paczki (2.19.1).
+     *
+     * @param string $cel numer paczki budowania ('' = nowa)
+     * @return list<array>|WP_Error
+     */
+    private static function wybierz( array $ids, $cel, array $bez_wplaty ) {
+        $status     = self::status_do_druku( $bez_wplaty );
+        $zamowienia = FotoZlecenia_Galerie::zamowienia( array( 'ids' => $ids, 'status' => $status, 'limit' => count( $ids ) ) );
         if ( is_wp_error( $zamowienia ) ) {
             return $zamowienia;
         }
+        $zamowienia = self::do_druku( $zamowienia, $bez_wplaty );
         if ( array() === $zamowienia ) {
             return new WP_Error( 'fotozlecenia_brak_oplaconych', __( 'Wybierz opłacone zamówienia z galerii.', 'fotozlecenia' ) );
         }
-        $zamowienia = FotoZlecenia_Galerie::z_czesciami( $zamowienia, 'paid' ); // 2.20.0: cała wpłata w jednej paczce.
+        $zamowienia = FotoZlecenia_Galerie::z_czesciami( $zamowienia, $status ); // 2.20.0: cała wpłata w jednej paczce.
         if ( is_wp_error( $zamowienia ) ) {
             return $zamowienia;
         }
-        $zamowienia = self::z_odbitkami( $zamowienia );
+        $zamowienia = self::z_odbitkami( self::do_druku( $zamowienia, $bez_wplaty ) ); // Dociągnięte części też tylko opłacone albo zatwierdzone.
         if ( array() === $zamowienia ) {
             return new WP_Error( 'fotozlecenia_bez_odbitek', __( 'Zaznaczone opłacone zamówienia z galerii nie mają odbitek — wersji cyfrowej (JPG) nie wysyłamy do druku.', 'fotozlecenia' ) );
         }
-        $zamowienia = self::bez_innej_paczki( $zamowienia, self::zbudowane(), (string) $batch );
+        $zamowienia = self::bez_innej_paczki( $zamowienia, self::zbudowane(), $cel );
         if ( array() === $zamowienia ) {
             return new WP_Error( 'fotozlecenia_juz_w_paczce', __( 'Zaznaczone zamówienia z galerii są już w paczce druku — nie drukujemy ich drugi raz.', 'fotozlecenia' ) );
         }
+        return $zamowienia;
+    }
+
+    /** Kopia wybranych zamówień do folderu paczki (nowy numer albo dopisanie) i zapis rekordu paczki. @return array|WP_Error */
+    private static function skopiuj( array $zamowienia, $batch ) {
         if ( ! function_exists( 'FotoPanel\Qnap\client' ) ) {
             return new WP_Error( 'fotozlecenia_bez_nas', __( 'Paczka z galerii kopiuje zdjęcia połączeniem FotoPanelu z NAS-em — włącz FotoPanel.', 'fotozlecenia' ) );
         }

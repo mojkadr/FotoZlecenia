@@ -22,6 +22,7 @@ class FotoZlecenia_Druk_Sprawdzenie {
     const POZA_BEZ_ODBITEK = 'bez odbitek';
     const POZA_NIEOPLACONE = 'nieopłacone';
     const POZA_W_PACZCE    = 'już w paczce'; // 2.19.1
+    const BEZ_WPLATY       = 'Nieopłacone — idzie do druku bez wpłaty (zatwierdzone przez Ciebie).'; // 2.21.0
 
     private static function pusty( $numer ) {
         return array( 'numer' => (string) $numer, 'gotowe' => 0, 'brak' => array(), 'pominiete' => array(), 'ostrzezenia' => array(), 'poza' => '' );
@@ -92,17 +93,25 @@ class FotoZlecenia_Druk_Sprawdzenie {
      * Zamówienie z galerii — wiersz z planu FotoZlecenia_Galerie::plan(). Nieopłacone nie wchodzi do paczki.
      * 2.20.0: część zamówienia z kilku sesji ma przy numerze „część 1 z 2 · sesja”; dociągnięta (nie była zaznaczona)
      * — uwagę, skąd się wzięła.
+     * 2.21.0: czekające na wpłatę wchodzi, gdy fotograf zatwierdził druk bez wpłaty (`$zatwierdzone`); niezatwierdzone
+     * niesie `galeria` (swój numer w galerii) — sprawdzenie daje przy nim pole zatwierdzenia. Anulowane nie wchodzi nigdy.
      */
-    public static function z_planu_galerii( array $zam, array $plan, $dociagnieta = false ) {
+    public static function z_planu_galerii( array $zam, array $plan, $dociagnieta = false, $zatwierdzone = false ) {
         $czesc = FotoZlecenia_Czesci::opis( $zam );
         $w     = self::pusty( '#' . ( $zam['numer'] ?? '' ) . ( '' === $czesc ? '' : ' · ' . $czesc . ' · ' . ( $zam['sesja'] ?? '' ) ) );
         if ( $dociagnieta ) {
             $w['ostrzezenia'][] = 'Dołożona sama — to część tego samego zamówienia (jedna paczka do klienta).';
         }
-        if ( 'paid' !== ( $zam['status'] ?? '' ) ) {
+        $status = (string) ( $zam['status'] ?? '' );
+        $zgoda  = $zatwierdzone && 'pending' === $status;
+        if ( 'paid' !== $status && ! $zgoda ) {
             $w['ostrzezenia'][] = 'Nieopłacone — nie wejdzie do paczki.';
             $w['poza']          = self::POZA_NIEOPLACONE;
-            return $w;
+            return 'pending' === $status ? $w + array( 'galeria' => (int) ( $zam['id'] ?? 0 ) ) : $w;
+        }
+        if ( $zgoda ) {
+            $w['ostrzezenia'][] = self::BEZ_WPLATY;
+            $w['bez_wplaty']    = true;
         }
         $w['poza'] = self::galeria_ma_odbitki( $plan ) ? '' : self::POZA_BEZ_ODBITEK;
         foreach ( (array) ( $plan['rows'] ?? array() ) as $row ) {

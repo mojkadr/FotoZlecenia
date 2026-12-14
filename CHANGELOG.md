@@ -1,5 +1,39 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.21.0] — 2026-12-14 — ślad nadania dostępu i druk bez wpłaty
+
+Dwie poprawki z pierwszych dni pracy na `sesje.mojkadr.eu`.
+
+### Added
+- **Znaczek „dostęp nadany” zostaje po przeładowaniu listy** i mówi, kiedy do klienta wyszedł mail z linkiem:
+  „✅ dostęp nadany · ✉ wysłano 14.12.2026 01:07”. Data nadania i notatki wydania są w podpowiedzi znaczka.
+  Do 2.20.0 znaczek pokazywał się tylko na żywo, zaraz po kliknięciu 🔓, i znikał po odświeżeniu.
+- **Ostrzeżenie, gdy mail nie wyszedł.** Brak zapisu o wysyłce: „⚠ brak zapisu o wysłaniu maila”. Ponowne nadanie,
+  przy którym mail nie wyszedł: „⚠ mail nie wyszedł (ostatni …)” — stara data nie udaje nowej wysyłki. Znaczek jest
+  wtedy bursztynowy zamiast zielonego.
+- **Druk bez wpłaty po zatwierdzeniu.** W sprawdzeniu paczki druku przy zamówieniu z galerii czekającym na wpłatę
+  jest pole wyboru, a pod linią „Poza paczką” przycisk „Dodaj zaznaczone mimo braku wpłaty”. Sprawdzenie liczy się
+  od nowa: zatwierdzone zamówienia są w tabeli paczki z uwagą, a nad przyciskami stoi ostrzeżenie, które numery idą
+  do druku bez wpłaty. Dopiero wtedy „Buduj” je kopiuje.
+
+### Changed
+- Czas maila pochodzi z zapisu FotoDostępu (`_fotodostep_mail_at`) — pokazuje też „wyślij ponownie” z jego ekranu.
+  Przy Photo Access zapisu nie ma, więc znaczek mówi „brak zapisu o wysłaniu maila”.
+- Podpowiedź pola wyboru przy zamówieniu z galerii: nieopłacone wejdzie do folderu druku po zatwierdzeniu.
+
+### Notes
+- Domyślnie nic się nie zmienia: nieopłacone zostaje poza paczką, a pole zatwierdzenia nie jest zaznaczone z góry.
+  Zgoda dotyczy jednej paczki — następne „Zbuduj NOWY” zaczyna bez niej.
+- Zatwierdzenie jednej części zamówienia z kilku sesji bierze całą wpłatę (jedna paczka do klienta).
+  Anulowanego zamówienia zatwierdzić się nie da.
+- Zamówienie wydrukowane bez wpłaty dostaje numer wydruku jak każde inne, więc po późniejszym „Potwierdź wpłatę”
+  nie pójdzie do druku drugi raz (reguła z 2.19.1). W aplikacji do pakowania pokaże się dopiero po wpłacie.
+- Znaczek dotyczy zamówień, którym dostęp nadano przyciskiem 🔓 (albo przy dodawaniu zamówienia RAW). Zamówienia
+  wydane automatycznie po wpłacie pokazują stan jak dotąd.
+- Test `tests/test-zamowienie-reczne.php` „po udanym nadaniu — puste miejsce na znaczek” został zastąpiony: wymaganie
+  się odwróciło. Tak samo jedna kontrola negatywna z 2.15.1.
+- Nowy test skryptów listy w prawdziwej przeglądarce bez serwera: `tests/e2e/lokalnie.e2e.js` (README → Testy).
+
 ## [2.20.0] — 2026-12-13 — zamówienie z kilku sesji
 
 Do pary z FotoWyborem 0.3.0 (wspólna kasa, kontrakt zleceń 10). Rodzic płaci raz za zdjęcia z kilku sesji, a na liście

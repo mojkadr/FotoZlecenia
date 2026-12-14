@@ -22,6 +22,9 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
     /** @var int Zamówienie, któremu ten proces właśnie nadaje dostęp (0 = żadnemu). */
     private static $nadawane = 0;
 
+    /** @var string Zapis wysyłki maila z dostępem sprzed nadania (2.21.0): po nim widać, czy to nadanie wysłało maila. */
+    private static $mail_przed = '';
+
     public static function boot() {
         add_action( 'wp_ajax_fotozlecenia_wydanie_stan', array( __CLASS__, 'ajax_stan_wydania' ) );
         add_action( 'wp_ajax_fotozlecenia_manual_browse', array( __CLASS__, 'ajax_przegladaj' ) );
@@ -164,7 +167,8 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
             // Drugie kliknięcie w trakcie nie wydaje drugi raz (klient dostałby dwa maile).
             wp_send_json_success( array( 'w_tle' => true, 'message' => __( 'Dostęp do tego zamówienia już się nadaje w tle.', 'fotozlecenia' ) ) );
         }
-        self::$nadawane = (int) $order->get_id();
+        self::$nadawane   = (int) $order->get_id();
+        self::$mail_przed = (string) $order->get_meta( FotoZlecenia_Wydanie::META_MAILA );
         self::zapisz_stan( self::$nadawane, 'w_toku', '' );
         register_shutdown_function( array( __CLASS__, 'po_przerwaniu' ) );
         $w_tle = self::odpowiedz_i_zamknij_polaczenie( array( 'w_tle' => true, 'message' => __( 'Dostęp nadaje się w tle — możesz zamknąć okno. Wynik pokaże się przy zamówieniu na liście.', 'fotozlecenia' ) ) );
@@ -201,7 +205,7 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
     private static function zapisz_stan( $order_id, $stan, $opis ) {
         $order = wc_get_order( (int) $order_id );
         if ( $order ) {
-            $order->update_meta_data( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA, array( 'stan' => $stan, 'od' => time(), 'opis' => $opis ) );
+            $order->update_meta_data( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA, array( 'stan' => $stan, 'od' => time(), 'opis' => $opis, 'mail_przed' => self::$mail_przed ) );
             $order->save();
         }
     }
@@ -213,6 +217,24 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
         }
     }
 
+    /**
+     * Stan nadawania dostępu przy zamówieniu — dla listy i dla odpytywania. 2.21.0: po udanym nadaniu z trwałym śladem
+     * (kiedy nadano, kiedy wyszedł mail z linkiem), więc po przeładowaniu widać to samo, co na żywo.
+     *
+     * @param WC_Abstract_Order $order
+     * @return array{stan: string, opis: string, tekst?: string, mail?: string}
+     */
+    public static function stan_zamowienia( $order ) {
+        $zapis = $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA );
+        $stan  = FotoZlecenia_Zamowienie_Reczne::stan_wydania( $zapis, time() );
+        if ( 'gotowe' !== $stan['stan'] ) {
+            return $stan;
+        }
+        $od    = (int) ( $zapis['od'] ?? 0 );
+        $przed = is_string( $zapis['mail_przed'] ?? null ) ? $zapis['mail_przed'] : null;
+        return FotoZlecenia_Wydanie::slad( $stan, $przed, $od > 0 ? wp_date( 'Y-m-d H:i:s', $od ) : '', (string) $order->get_meta( FotoZlecenia_Wydanie::META_MAILA ) );
+    }
+
     /** Lista odpytuje o zamówienia ze znaczkiem „nadaję dostęp” (zwykle jedno; najwyżej 20 naraz). */
     public static function ajax_stan_wydania() {
         self::sprawdz_dostep();
@@ -220,7 +242,7 @@ class FotoZlecenia_Zamowienie_Reczne_Panel {
         foreach ( array_slice( array_filter( array_map( 'absint', explode( ',', self::pole( 'ids' ) ) ) ), 0, 20 ) as $id ) {
             $order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : false;
             if ( $order ) {
-                $stany[ $id ] = FotoZlecenia_Zamowienie_Reczne::stan_wydania( $order->get_meta( FotoZlecenia_Zamowienie_Reczne::META_WYDANIA ), time() );
+                $stany[ $id ] = self::stan_zamowienia( $order );
             }
         }
         wp_send_json_success( array( 'stany' => $stany ) );

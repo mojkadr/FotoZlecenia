@@ -100,3 +100,20 @@ $mieszany = array( 'source_root' => '/M/S', 'items' => array(
 t_assert( 'kontekst z planu: pliki z dwóch sesji → wygrywa sesja z większością plików, nie pierwsza z brzegu', $S::kontekst_z_planu( $mieszany ), array( 'client' => 'Motylki', 'season' => 'Zimowa', 'year' => '2026' ) );
 t_assert( 'prefiks numeru paczki: rok z folderu sesji (dwie cyfry), inicjały, litera sezonu', FotoZlecenia_Print_Batch::prefiks( 'Zielony i Niebieski Motylek', 'Zimowa', '2031' ), array( '31', 'ZiNM', 'Z' ) );
 t_assert( 'error: prefiks bez klienta i sezonu → X i brak litery (jak dotąd dla zamówień bez sesji)', array_slice( FotoZlecenia_Print_Batch::prefiks( '', '', '2031' ), 1 ), array( 'X', '' ) );
+
+/* --- 2.21.0: druk bez wpłaty po zatwierdzeniu */
+$plan_w   = array(
+	'rows'      => array( array( 'opis' => 'Odbitka 15x23 — 01.jpg', 'blad' => '' ), array( 'opis' => 'Odbitka 15x23 — zdjęcie nr 9', 'blad' => 'Zdjęcia nie ma już w galerii — sprawdź sesję w FotoWyborze.' ) ),
+	'pominiete' => array( 'Wersja cyfrowa: 3 zdj. (wersję cyfrową wydaje FotoDostęp)' ),
+	'dodatki'   => array( 'Ramka × 2' ),
+);
+$czeka_w  = array( 'id' => 40, 'numer' => '144', 'status' => 'pending' );
+$oplac_w  = array( 'id' => 12, 'numer' => '122', 'status' => 'paid' );
+$bez      = $S::z_planu_galerii( $czeka_w, $plan_w, false, true );
+t_assert( 'bez wpłaty, zatwierdzone: liczone jak opłacone, z uwagą i znacznikiem w wierszu', array( $bez['gotowe'], $bez['poza'], $bez['bez_wplaty'] ?? null, $bez['ostrzezenia'] ), array( 1, '', true, array( 'Nieopłacone — idzie do druku bez wpłaty (zatwierdzone przez Ciebie).' ) ) );
+$do_zgody = $S::z_planu_galerii( $czeka_w, $plan_w );
+t_assert( 'error: czekające bez zatwierdzenia zostaje poza paczką i niesie numer do pola zatwierdzenia', array( $do_zgody['poza'], $do_zgody['galeria'] ?? null, $do_zgody['gotowe'], isset( $do_zgody['bez_wplaty'] ) ), array( 'nieopłacone', 40, 0, false ) );
+$anul = $S::z_planu_galerii( array( 'id' => 41, 'numer' => '145', 'status' => 'cancelled' ), $plan_w, false, true );
+t_assert( 'error: anulowane „zatwierdzone” i tak poza paczką, bez pola zatwierdzenia', array( $anul['poza'], array_key_exists( 'galeria', $anul ), $anul['gotowe'] ), array( 'nieopłacone', false, 0 ) );
+t_assert( 'error: opłacone z „zatwierdzeniem” to zwykły wiersz — bez uwagi o braku wpłaty', $S::z_planu_galerii( $oplac_w, $plan_w, false, true ), $S::z_planu_galerii( $oplac_w, $plan_w ) );
+t_assert( 'razem: zatwierdzone bez wpłaty liczy się w podsumowaniu paczki, niezatwierdzone — nie', $S::razem( array( $bez, $do_zgody ) ), array( 'gotowe' => 1, 'brak' => 1, 'pominiete' => 2 ) );

@@ -23,6 +23,11 @@ wpłaty. „Potwierdź wpłatę” na jednej części opłaca wszystkie. Folder 
 część dociąga resztę), a pliki części mają w nazwie `900-1`, `900-2`. Dokument sprzedaży jest jeden na wpłatę, przy
 pierwszej części. Logika: `includes/class-fz-czesci.php`.
 
+**Ślad nadania dostępu i druk bez wpłaty (2.21.0):** znaczek „✅ dostęp nadany” przy zamówieniu zostaje po przeładowaniu
+listy i mówi, kiedy do klienta wyszedł mail z linkiem (albo ostrzega, że nie wyszedł) — `includes/class-fz-wydanie.php`.
+W sprawdzeniu paczki druku zamówienie z galerii czekające na wpłatę można dodać do paczki na własne ryzyko: pole przy
+numerze i „Dodaj zaznaczone mimo braku wpłaty”. Bez zatwierdzenia nieopłacone zostaje poza paczką, jak od 2.19.0.
+
 **Usuń zaznaczone (2.5.0):** zaznaczone zamówienia (np. testowe) usuwa przycisk w pasku zaznaczonych. Sklep i spoza
 sklepu → kosz WooCommerce (do przywrócenia), zamówienia z galerii usuwa FotoWybór: najpierw w kasie (Woo do kosza, Fluent Cart
 na stałe — prawdziwego opłaconego FC nie usunie, testowe tak; pakiet z góry wraca do wolnych), potem swoje dane. Odmowa =
@@ -260,6 +265,15 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   Druk: zaznaczona sama druga część → sprawdzenie pokazuje obie, pierwsza z uwagą „Dołożona sama” (test nie klika „Buduj”).
     #   Kontrola negatywna: jako ID_2 zamówienie z jednej sesji → padają sprawdzenia numeru i znacznika części.
     #   Wdrożenie (trzy paczki razem): tools/sesje-wdrozenie-fz2200.sh <domena> kopia | wgraj | stan | sprzataj
+    # 2.21.0 — ślad nadania dostępu i druk bez wpłaty. Skrypty listy w prawdziwej przeglądarce, lokalnie: bez WordPressa,
+    #   bazy, NAS-a i maili (strona z prawdziwych plików wtyczki, odpowiedzi serwera podstawia test):
+    php tests/e2e/lokalnie-strona.php > <strona.html>
+    node tests/e2e/lokalnie.e2e.js <strona.html> [edge|firefox]
+    #   Znaczek po nadaniu ma napis z serwera (kiedy wyszedł mail); pole zatwierdzenia tylko przy czekającym na wpłatę;
+    #   „Dodaj zaznaczone mimo braku wpłaty” wysyła numery do sprawdzenia i do budowania; następna paczka zaczyna bez zgody.
+    #   Kontrola negatywna (na kopii repo): bez linii `stan.bez.forEach(…)` padają 4 sprawdzenia, z `bez: stan.bez`
+    #   w `start()` (zgoda przechodzi na następną paczkę) — 1.
+    #   Wdrożenie: tools/sesje-wdrozenie-fz2210.sh <domena> kopia | wgraj | stan | sprzataj
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

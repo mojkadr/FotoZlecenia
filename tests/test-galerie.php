@@ -122,3 +122,18 @@ t_assert( 'numer w kontekście „nr 11” dopasowany także przy małym numerze
 t_assert( 'potwierdzenie: aktualny formularz + uprawnienie + czeka na wpłatę → wolno', FotoZlecenia_Galerie::odmowa_potwierdzenia( true, true, $czeka ), null );
 t_assert( 'error: bez ważnego formularza (nonce) → odmowa, nawet z uprawnieniem', FotoZlecenia_Galerie::odmowa_potwierdzenia( false, true, $czeka ), 'Formularz wygasł — odśwież stronę i potwierdź jeszcze raz.' );
 t_assert( 'error: bez uprawnienia / brak zamówienia / już opłacone → odmowa', array( FotoZlecenia_Galerie::odmowa_potwierdzenia( true, false, $czeka ) !== null, FotoZlecenia_Galerie::odmowa_potwierdzenia( true, true, null ) !== null, FotoZlecenia_Galerie::odmowa_potwierdzenia( true, true, $oplac ) !== null ), array( true, true, true ) );
+
+/* --- 2.21.0: druk bez wpłaty — tylko zamówienia zatwierdzone przez fotografa */
+$GD        = 'FotoZlecenia_Galerie_Druk';
+$nieoplac  = array( 'id' => 40, 'numer' => '144', 'status' => 'pending' ) + $zam;
+$anulowane = array( 'id' => 41, 'numer' => '145', 'status' => 'cancelled' ) + $zam;
+$wplata    = array( array( 'id' => 50, 'sesja' => 'Zimowa 2026', 'kwota' => 4000 ), array( 'id' => 51, 'sesja' => 'Wiosenna 2026', 'kwota' => 3500 ) );
+$czesc1    = array( 'id' => 50, 'numer' => '900', 'status' => 'pending', 'czesci' => $wplata ) + $zam;
+$czesc2    = array( 'id' => 51, 'numer' => '900', 'status' => 'pending', 'czesci' => $wplata ) + $zam;
+t_assert( 'druk bez wpłaty: opłacone idzie zawsze, czekające na wpłatę — po zatwierdzeniu', array( $GD::idzie_do_druku( $zam, array() ), $GD::idzie_do_druku( $nieoplac, array( 40 ) ) ), array( true, true ) );
+t_assert( 'error: czekające na wpłatę bez zatwierdzenia (albo z zatwierdzeniem innego zamówienia) nie idzie do druku', array( $GD::idzie_do_druku( $nieoplac, array() ), $GD::idzie_do_druku( $nieoplac, array( 12, 41 ) ) ), array( false, false ) );
+t_assert( 'error: anulowane nie idzie do druku nawet zatwierdzone', $GD::idzie_do_druku( $anulowane, array( 41 ) ), false );
+t_assert( 'druk bez wpłaty: zatwierdzenie jednej części bierze całą wpłatę (jedna paczka do klienta)', array( $GD::idzie_do_druku( $czesc2, array( 50 ) ), $GD::idzie_do_druku( $czesc1, array( 50 ) ) ), array( true, true ) );
+t_assert( 'do druku: z zaznaczonych zostają opłacone i zatwierdzone (numery z formularza jako napisy); kolejność bez zmian', array_column( $GD::do_druku( array( $nieoplac, $zam, $anulowane, $czesc1, $czesc2 ), array( '40' ) ), 'id' ), array( 40, 12 ) );
+t_assert( 'error: bez zatwierdzeń do druku idą same opłacone (jak do 2.20.0); puste zaznaczenie → pusta lista', array( array_column( $GD::do_druku( array( $nieoplac, $zam, $czesc1 ), array() ), 'id' ), $GD::do_druku( array(), array( 40 ) ) ), array( array( 12 ), array() ) );
+t_assert( 'zapytanie o zamówienia do druku: bez zatwierdzeń same opłacone, z zatwierdzeniem — wszystkie (odsiew w do_druku)', array( $GD::status_do_druku( array() ), $GD::status_do_druku( array( 40 ) ) ), array( 'paid', 'all' ) );

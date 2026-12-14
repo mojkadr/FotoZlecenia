@@ -250,15 +250,16 @@ class FotoZlecenia_Zamowienie_Reczne {
     }
 
     /**
-     * Miejsce na znaczek nadawania dostępu przy zamówieniu na liście. Znaczek widać, gdy dostęp się nadaje albo się
-     * nie nadał; po udanym nadaniu lista pokazuje zwykły stan zamówienia (skrypt listy wpisuje tu wynik na żywo).
-     *
-     * @param array{stan: string, opis: string} $stan wynik stan_wydania()
+     * Miejsce na znaczek nadawania dostępu przy zamówieniu na liście (skrypt listy wpisuje tu wynik na żywo).
+     * 2.21.0: znaczek zostaje także po udanym nadaniu — z napisem śladu (FotoZlecenia_Wydanie::slad: kiedy wyszedł mail).
+     * @param array{stan: string, opis: string, tekst?: string, mail?: string} $stan wynik stan_wydania() albo śladu
      */
     public static function znaczek_wydania( array $stan, $order_id ) {
         $html = '<span class="fz-wydanie-slot" data-order="' . (int) $order_id . '">';
-        if ( 'w_toku' === $stan['stan'] || 'blad' === $stan['stan'] ) {
-            $html .= '<span class="fz-wydanie" data-fz-wydanie="' . $stan['stan'] . '" title="' . htmlspecialchars( $stan['opis'], ENT_QUOTES, 'UTF-8' ) . '">' . self::ZNACZKI_WYDANIA[ $stan['stan'] ] . '</span>';
+        if ( isset( self::ZNACZKI_WYDANIA[ $stan['stan'] ] ) ) {
+            $mail  = in_array( $stan['mail'] ?? '', array( 'jest', 'brak' ), true ) ? ' data-fz-mail="' . $stan['mail'] . '"' : '';
+            $tekst = is_string( $stan['tekst'] ?? null ) ? $stan['tekst'] : self::ZNACZKI_WYDANIA[ $stan['stan'] ];
+            $html .= '<span class="fz-wydanie" data-fz-wydanie="' . $stan['stan'] . '"' . $mail . ' title="' . htmlspecialchars( $stan['opis'], ENT_QUOTES, 'UTF-8' ) . '">' . htmlspecialchars( $tekst, ENT_QUOTES, 'UTF-8' ) . '</span>';
         }
         return $html . '</span>';
     }
