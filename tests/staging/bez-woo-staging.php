@@ -15,11 +15,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Klasy ekranów ładują się tylko przy is_admin() (load_dependencies) — w WP-CLI dociągamy je w tej samej kolejności,
 // razem z funkcjami kokpitu, których ekrany używają (submit_button, get_admin_page_title — ten bierze $title).
+// Listę plików czytamy z bloku `if ( is_admin() )` wtyczki, nie z kopii tutaj: lista przepisana ręcznie przy 2.14.2
+// nie znała klas z 2.15–2.22 i ekrany „Zamówienia” i „Ustawienia” kończyły się „Class not found” (próba skoku 15.12).
 require_once ABSPATH . 'wp-admin/includes/admin.php';
 $GLOBALS['title'] = 'FotoZlecenia'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- próba w WP-CLI, bez kokpitu.
-foreach ( array( 'admin/class-admin-menu.php', 'admin/class-accounting-report-page.php', 'admin/class-pjo-settings.php', 'admin/class-pjo-orders-dashboard.php', 'admin/class-fz-galerie-page.php', 'admin/class-fz-lista-galerie.php', 'admin/class-fz-usuwanie.php', 'admin/class-fz-wiadomosci-panel.php', 'admin/class-fz-odpowiedzi-panel.php', 'admin/class-fz-aplikacja-admin.php', 'includes/class-fz-konto.php', 'admin/class-fz-konto-page.php', 'admin/class-fz-archiwum-page.php', 'admin/class-fz-lista-archiwum.php' ) as $fz_plik ) {
+$fz_start = (string) file_get_contents( FOTOZLECENIA_PLUGIN_DIR . 'includes/fotozlecenia-start.php' );
+if ( ! preg_match( '/if \( is_admin\(\) \) \{(.*?)\n\s*\}/s', $fz_start, $fz_blok )
+	|| ! preg_match_all( "/require_once FOTOZLECENIA_PLUGIN_DIR \\. '([a-z\\/.-]+\\.php)'/", $fz_blok[1], $fz_pliki ) ) {
+	echo "Nie znalazłem listy plików kokpitu w includes/fotozlecenia-start.php — przerywam.\n";
+	exit( 1 );
+}
+foreach ( $fz_pliki[1] as $fz_plik ) {
 	require_once FOTOZLECENIA_PLUGIN_DIR . $fz_plik;
 }
+printf( "plików kokpitu dociągniętych z bloku is_admin(): %d\n", count( $fz_pliki[1] ) );
 
 $fz_admin = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
 wp_set_current_user( (int) ( $fz_admin[0] ?? 0 ) );
