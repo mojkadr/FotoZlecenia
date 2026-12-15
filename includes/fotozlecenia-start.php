@@ -171,6 +171,7 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-szablony-panel.php'; // 2.22.0: zakładka „Szablony wiadomości”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-odpowiedzi-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-kwitek-panel.php'; // 2.18.0: …ustawienia połączenia
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-kwitek-strona.php'; // 2.23.0: pozycja „Kwitek” w menu (ustawienia + raport)
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-dokumenty-panel.php'; // …dokumenty przy zamówieniu
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-aplikacja-admin.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-konto.php';
@@ -271,6 +272,7 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Duble_Panel::boot();
             FotoZlecenia_Wiadomosci_Panel::boot();
             FotoZlecenia_Dokumenty_Panel::boot();
+            FotoZlecenia_Kwitek_Strona::boot();
             FotoZlecenia_Aplikacja_Admin::boot();
             FotoZlecenia_Konto_Page::boot();
             FotoZlecenia_Archiwum_Page::get_instance();

@@ -317,6 +317,10 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   wyrównanie do „Kwoty” zepsute na 6 sposobów (bez znacznika kolumny, bez zmiennej w stylu, bez skryptu, liczone
     #   raz przy wczytaniu, od krawędzi ekranu, wcięcie komórki) — 5–7.
     #   Wdrożenie: tools/sesje-wdrozenie-fz2221.sh <domena> kopia | wgraj | stan | sprzataj
+    # 2.23.0 — „Kwitek” jako osobna pozycja w menu (ustawienia + raport księgowy). Prawdziwy kokpit na lokalnym
+    #   WordPressie (Playground CLI, PHP 8.1, bez Woo i bez danych klienta), Edge i Firefox:
+    bash tests/e2e/kwitek-menu.sh                                     # paczka z VERSION (python build-zip.py)
+    bash tests/e2e/kwitek-menu.sh releases/fotozlecenia-2.22.1.zip    # kontrola negatywna: stara paczka MUSI paść (2.23.0 też: Kwitek na końcu)
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

@@ -1,5 +1,26 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.23.1] — 2026-12-15 — „Kwitek” nad FotoDostępem
+
+### Changed
+- **„Kwitek” stoi w menu FotoPanelu nad FotoDostępem** (było: na końcu, pod FotoZleceniami), więc FotoDostęp, FotoWybór
+  i FotoZlecenia są obok siebie. Miejsce liczy się z listy modułów FotoPanelu (tuż nad pierwszym z nich), nie z numeru
+  pozycji — nowy ekran rdzenia nie przesunie „Kwitka” między moduły. W menu FotoZleceń (bez FotoPanelu) — dalej na końcu.
+
+## [2.23.0] — 2026-12-15 — Kwitek jako osobna pozycja w menu, raport księgowy w Kwitku
+
+### Changed
+- **Kwitek ma własną pozycję w menu FotoPanelu**, zaraz po „FotoZleceniach” (obok FotoDostępu i FotoWyboru). Kwitek
+  to osobna aplikacja — dokumenty sprzedaży i księgowość — a nie część realizacji zamówień. Ekran ma dwie zakładki:
+  **„Ustawienia”** (adres Kwitka, klucz sklepu, faktura w kasie, stan połączenia — to samo, co było w zakładce
+  Ustawienia → „Kwitek (dokumenty)”) i **„Raport księgowy”** (przeniesiony z zakładek FotoZleceń). Na obu ekranach
+  w menu podświetla się „Kwitek”.
+- Z FotoZleceń znikają zakładka „Raport księgowy” i zakładka Ustawienia → „Kwitek (dokumenty)”. Zapisane ustawienia
+  Kwitka, klucz i kolejka dokumentów zostają bez zmian (te same opcje w bazie). Raport zostaje pod starym adresem
+  (`page=fotozlecenia-accounting-report`), więc link z Przeglądu i zapisane zakładki przeglądarki działają.
+- Bez FotoPanelu (i dla kierownika sklepu, który nie widzi menu FotoPanelu) „Kwitek” jest pozycją w menu FotoZleceń,
+  z tymi samymi zakładkami; osobnego „Raportu księgowego” w tym menu już nie ma.
+
 ## [2.22.1] — 2026-12-14 — lista mieści się w oknie, okno wiadomości nie przesuwa widoku, kilka szablonów naraz
 
 ### Fixed

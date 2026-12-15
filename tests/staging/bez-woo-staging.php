@@ -85,6 +85,9 @@ if ( null !== $fz_html ) {
 	);
 }
 $fz_ekran( 'Raport księgowy', static fn () => FotoZlecenia_Accounting_Report_Page::get_instance()->render() );
+if ( class_exists( 'FotoZlecenia_Kwitek_Strona' ) ) { // 2.23.0: osobna pozycja „Kwitek” (na starszych wersjach jej nie ma).
+	$fz_ekran( 'Kwitek — Ustawienia', static fn () => FotoZlecenia_Kwitek_Strona::render() );
+}
 $fz_rok = $fz_ekran(
 	'Raport — dane roku',
 	static function () {

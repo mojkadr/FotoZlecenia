@@ -1,8 +1,8 @@
 <?php
 /**
- * Zakładka „Kwitek” w ustawieniach FotoZleceń (2.18.0): adres, klucz sklepu (zapisany szyfrowany, nigdy nie wraca do
- * formularza), faktura na firmę w kasie i stan. Każdy zapis od razu sprawdza połączenie. Zapis idzie przez
- * FotoZlecenia_Settings::handle_save (uprawnienie `fotozlecenia_manage_settings` i nonce już sprawdzone).
+ * Ustawienia Kwitka (2.18.0): adres, klucz sklepu (zapisany szyfrowany, nigdy nie wraca do formularza), faktura
+ * na firmę w kasie i stan. Każdy zapis od razu sprawdza połączenie. Od 2.23.0 na ekranie Kwitek → Ustawienia; zapis
+ * idzie przez FotoZlecenia_Kwitek_Strona::zapisz (uprawnienie `fotozlecenia_manage_settings` i nonce już sprawdzone).
  *
  * @package FotoZlecenia
  */

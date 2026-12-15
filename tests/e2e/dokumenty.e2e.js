@@ -14,7 +14,7 @@ const { chromium, firefox } = require('playwright-core');
 
 const [cookieFile, shots, etap, arg, engine = 'edge'] = process.argv.slice(2);
 const HOST = 'foto.margol.xce.pl';
-const USTAW = `https://${HOST}/wp-admin/admin.php?page=fotozlecenia-settings&tab=kwitek`;
+const USTAW = `https://${HOST}/wp-admin/admin.php?page=fotozlecenia-kwitek`; // 2.23.0: osobna pozycja „Kwitek” w menu
 const LISTA = `https://${HOST}/wp-admin/admin.php?page=fotozlecenia-orders&per_page=200`;
 const FIRMA = { nazwa: 'Przedszkole Próbne „Żuk”', nip: '646-240-59-06', ulica: 'Długa 2/3', kod: '39-300', miasto: 'Mielec' };
 let fails = 0;

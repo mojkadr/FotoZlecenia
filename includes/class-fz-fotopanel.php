@@ -26,21 +26,26 @@ class FotoZlecenia_FotoPanel {
     const MENU_CAP     = 'manage_options';         // Uprawnienie menu FotoPanelu (rdzeń: MENU_CAPABILITY).
     const REQUIRES_API = 1;                        // Rejestr modułów + `FotoPanel\Qnap\client` (API v1).
 
-    /** Zakładki: adres strony → nazwa. Pierwsza = strona modułu (Zamówienia — sklep i galerie na jednej liście, 2.4.0). */
+    /**
+     * Zakładki: adres strony → nazwa. Pierwsza = strona modułu (Zamówienia — sklep i galerie na jednej liście, 2.4.0).
+     * 2.23.0: „Raport księgowy” przeszedł do Kwitka (admin/class-fz-kwitek-strona.php).
+     */
     const ZAKLADKI = array(
         self::STRONA                     => 'Zamówienia',
         'fotozlecenia-archiwum'          => 'Stare zamówienia', // 2.6.0: zamówienia starego sklepu z paczki eksportu.
         'fotozlecenia-konto'             => 'Konto klienta', // 2.9.0: co klient widzi w „Moich zdjęciach”.
-        'fotozlecenia-accounting-report' => 'Raport księgowy',
         'fotozlecenia-aplikacja'         => 'Aplikacja na telefon', // 2.8.0
         'fotozlecenia-settings'          => 'Ustawienia',
         'fotozlecenia'                   => 'Przegląd',
     );
 
     /** Ekrany schowane w menu FotoPanelu; `fotozlecenia-orders` = Zamówienia po filtrach i akcjach, `fotozlecenia-galerie` = stary adres listy. */
-    const SCHOWANE = array( 'fotozlecenia', 'fotozlecenia-orders', 'fotozlecenia-galerie', 'fotozlecenia-archiwum', 'fotozlecenia-accounting-report', 'fotozlecenia-konto', 'fotozlecenia-aplikacja', 'fotozlecenia-settings' );
+    const SCHOWANE = array( 'fotozlecenia', 'fotozlecenia-orders', 'fotozlecenia-galerie', 'fotozlecenia-archiwum', 'fotozlecenia-konto', 'fotozlecenia-aplikacja', 'fotozlecenia-settings' );
 
     private static $przyjety = false;
+
+    /** Rejestr rdzenia z akcji `fotopanel_register_modules` — po nim „Kwitek” znajduje w menu strony modułów (2.23.1). */
+    private static $rejestr = null;
 
     /* ---------------------------------------------------------------- czysta logika */
 
@@ -84,7 +89,16 @@ class FotoZlecenia_FotoPanel {
 
     /** Akcja rdzenia `fotopanel_register_modules` (plugins_loaded:20) — przed `admin_menu`. */
     public static function rejestruj( $registry ) {
+        self::$rejestr  = $registry;
         self::$przyjety = (bool) $registry->register( self::opis( FOTOZLECENIA_VERSION, FOTOZLECENIA_PLUGIN_FILE, array( __CLASS__, 'render' ) ) );
+    }
+
+    /** Adresy stron wszystkich modułów w menu FotoPanelu (rdzeń: MENU-ID). Czytane w `admin_menu`, gdy są już wszystkie. */
+    public static function strony_modulow() {
+        if ( null === self::$rejestr ) {
+            return array();
+        }
+        return array_map( static fn ( $id ) => self::MENU . '-' . $id, array_keys( self::$rejestr->modules() ) );
     }
 
     /** Czy ekrany FotoZleceń wiszą w menu FotoPanelu (dla bieżącego użytkownika). */

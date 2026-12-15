@@ -72,15 +72,7 @@ class FotoZlecenia_Admin_Menu {
             array( FotoZlecenia_Orders_Dashboard::get_instance(), 'render_page' )
         );
 
-        // Raport księgowy — tylko admin
-        add_submenu_page(
-            $rodzic,
-            __( 'Raport księgowy', 'fotozlecenia' ),
-            __( 'Raport księgowy', 'fotozlecenia' ),
-            'fotozlecenia_export_accounting',
-            'fotozlecenia-accounting-report',
-            array( $this, 'render_accounting_report_page' )
-        );
+        // Raport księgowy — od 2.23.0 zakładka Kwitka (admin/class-fz-kwitek-strona.php).
 
         // Ustawienia — tylko admin
         add_submenu_page(
@@ -223,15 +215,6 @@ class FotoZlecenia_Admin_Menu {
             <?php endif; ?>
         </div>
         <?php
-    }
-
-    /**
-     * Renderuj stronę raportu księgowego
-     */
-    public function render_accounting_report_page() {
-        // Załaduj klasę strony raportu
-        $accounting_report = FotoZlecenia_Accounting_Report_Page::get_instance();
-        $accounting_report->render();
     }
 
     /**

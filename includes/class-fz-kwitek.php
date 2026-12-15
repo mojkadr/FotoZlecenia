@@ -142,7 +142,7 @@ class FotoZlecenia_Kwitek {
     private static function zadanie( $metoda, $sciezka, $cialo = null, $limit = 15 ) {
         $u = self::ustawienia();
         if ( '' === $u['klucz'] ) {
-            return self::blad( 401, 'BRAK_KLUCZA', 'Nie ma klucza Kwitka (FotoZlecenia → Ustawienia → Kwitek).' );
+            return self::blad( 401, 'BRAK_KLUCZA', 'Nie ma klucza Kwitka (Kwitek → Ustawienia).' );
         }
         // Bez przekierowań: nagłówek z kluczem nie może pójść pod inny adres.
         $arg = array( 'method' => $metoda, 'timeout' => $limit, 'redirection' => 0, 'headers' => array( 'Authorization' => 'Bearer ' . $u['klucz'] ) );

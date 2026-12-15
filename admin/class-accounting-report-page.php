@@ -190,7 +190,7 @@ class FotoZlecenia_Accounting_Report_Page {
         ?>
         <div class="wrap">
             <h1><?php _e( 'Raport księgowy', 'fotozlecenia' ); ?></h1>
-            <?php FotoZlecenia_FotoPanel::zakladki(); ?>
+            <?php FotoZlecenia_Kwitek_Strona::zakladki(); // 2.23.0: raport jest zakładką Kwitka. ?>
 
             <?php settings_errors( 'fotozlecenia_accounting' ); ?>
 
