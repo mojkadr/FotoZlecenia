@@ -23,6 +23,22 @@ wpłaty. „Potwierdź wpłatę” na jednej części opłaca wszystkie. Folder 
 część dociąga resztę), a pliki części mają w nazwie `900-1`, `900-2`. Dokument sprzedaży jest jeden na wpłatę, przy
 pierwszej części. Logika: `includes/class-fz-czesci.php`.
 
+**Poprawki okna wiadomości i szablonów (2.22.1):** rozwinięty wiersz zajmuje tylko widoczną szerokość listy (lista
+bywa szersza niż ekran) i zostaje na ekranie po przewinięciu listy w bok, więc otwarcie okna wiadomości nie przesuwa widoku. Lista „Szablon:” stoi w linii adresu;
+bez szablonów jest tam odnośnik do ustawień. W zakładce „Szablony wiadomości” przycisk „+ Dodaj kolejny szablon”.
+Lista zamówień mieści się w oknie przeglądarki także przy powiększeniu 125% (przyciski akcji się zawijają, lista statusu
+ma do 150 px, długi e-mail się łamie), a okno wiadomości obok pozycji ma najwyżej 420 px na treść
+i zaczyna się w linii kolumny „Kwota”.
+
+**Wiadomości po prawej i szablony (2.22.0):** na ekranie od 1101 px rozwinięty wiersz zamówienia ma dwie części —
+po lewej pozycje i dokument sprzedaży, po prawej okno „Wiadomości z klientem” (najwyżej połowa szerokości). Powtarzalne
+treści zapisuje się w Ustawienia → „Szablony wiadomości”; w oknie wiadomości wybiera się je z listy „Szablon:”.
+Pliki: `includes/class-fz-szablony.php`, `admin/class-fz-szablony-panel.php`, `admin/class-fz-wiadomosci-panel.php`.
+
+**Pasek „Zaznaczone” (2.21.1):** wyróżniony przycisk druku idzie za wyborem — bez folderu na liście „Zbuduj NOWY folder
+druku”, po wybraniu istniejącego „+ Dodaj do <numer>”. „Usuń zaznaczone” stoi osobno po prawej. Plik:
+`admin/class-fz-pasek-zaznaczonych.php`.
+
 **Ślad nadania dostępu i druk bez wpłaty (2.21.0):** znaczek „✅ dostęp nadany” przy zamówieniu zostaje po przeładowaniu
 listy i mówi, kiedy do klienta wyszedł mail z linkiem (albo ostrzega, że nie wyszedł) — `includes/class-fz-wydanie.php`.
 W sprawdzeniu paczki druku zamówienie z galerii czekające na wpłatę można dodać do paczki na własne ryzyko: pole przy
@@ -274,6 +290,33 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   Kontrola negatywna (na kopii repo): bez linii `stan.bez.forEach(…)` padają 4 sprawdzenia, z `bez: stan.bez`
     #   w `start()` (zgoda przechodzi na następną paczkę) — 1.
     #   Wdrożenie: tools/sesje-wdrozenie-fz2210.sh <domena> kopia | wgraj | stan | sprzataj
+    # 2.21.1 — pasek „Zaznaczone”: ten sam test lokalny sprawdza, że wyróżniony przycisk idzie za wyborem folderu
+    #   („Zbuduj NOWY” ↔ „Dodaj do <numer>”), także gdy wybór przywróciła przeglądarka po odświeżeniu.
+    #   Kontrola negatywna (na kopii repo): bez linii `build.classList.toggle(…)` w skrypcie paska padają 3 sprawdzenia.
+    #   Wdrożenie: tools/sesje-wdrozenie-fz2211.sh <domena> kopia | wgraj | stan | sprzataj
+    # 2.22.0 — okno wiadomości po prawej i szablony: ten sam test lokalny mierzy układ rozwiniętego wiersza (1280 px:
+    #   okno od połowy, najwyżej połowa szerokości; 900 px: pod pozycjami) i wybór szablonu (treść wskakuje do pola,
+    #   pytanie przed zastąpieniem własnego tekstu, czyszczenie po wysłaniu, zamówienie bez adresu).
+    #   Kontrola negatywna (na kopii repo): bez linii `.fz-rozwin { display:grid; … }` pada sprawdzenie układu,
+    #   bez `ta.value = tresc;` — 6 sprawdzeń szablonów.
+    #   Wdrożenie: tools/sesje-wdrozenie-fz2220.sh <domena> kopia | wgraj | proba (tylko staging) | stan | sprzataj
+    # 2.22.1 — ten sam test lokalny: lista szersza niż ekran (okno wiadomości zostaje w widocznej części, ✉ nie przesuwa
+    #   widoku — także po zmianie rozmiaru okna i po przewinięciu listy w bok o 500 px), lista „Szablon:” w linii adresu,
+    #   „+ Dodaj kolejny szablon” (kolejne numery pól, limit 30). Strona testowa zawiera też formularz zakładki szablonów.
+    #   Kontrola negatywna (na kopii repo): bez linii `.fz-rozwin { max-width:var(--fz-widok, none); … }` pada 5 sprawdzeń,
+    #   bez samego `position:sticky; left:var(--fz-lewa, 0px);` — 2, pomiar na całej tabeli zamiast na jej rodzicu — 3,
+    #   bez podmiany numeru w nazwie pola — 1.
+    #   Szerokość listy (osobna strona i test):  php tests/e2e/lista-strona.php > lista.html
+    #     node tests/e2e/lista-szerokosc.e2e.js lista.html [edge|firefox]
+    #   Strona ma prawdziwy nagłówek, style i wiersze listy (sklep, spoza sklepu, galeria, archiwum) w układzie kokpitu;
+    #   test: okna 1920, 1522 (ekran 1920 px przy 125%) i 1280 px bez poziomego przewijania przy zwiniętych i rozwiniętych
+    #   wierszach, ✉ nie przesuwa widoku, okno wiadomości do 470 px i w linii kolumny „Kwota” (także w chwili rozwinięcia,
+    #   bez przeskoku), długi adres spycha listę „Szablon:” pod siebie.
+    #   Kontrola negatywna (na kopii repo): trzy poprawki listy cofnięte naraz — pada 11 sprawdzeń (lista 1353 px
+    #   przy 1320 px miejsca w oknie 1522 px), każda z osobna — 4–5, okno wiadomości bez `max-width:420px` — 5,
+    #   wyrównanie do „Kwoty” zepsute na 6 sposobów (bez znacznika kolumny, bez zmiennej w stylu, bez skryptu, liczone
+    #   raz przy wczytaniu, od krawędzi ekranu, wcięcie komórki) — 5–7.
+    #   Wdrożenie: tools/sesje-wdrozenie-fz2221.sh <domena> kopia | wgraj | stan | sprzataj
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

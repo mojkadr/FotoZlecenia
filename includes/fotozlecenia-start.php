@@ -128,6 +128,7 @@ class FotoZlecenia_Plugin {
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-archiwum-paczki.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-raport-zrodla.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-wiadomosci.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-szablony.php'; // 2.22.0: szablony wiadomości do klienta
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-realizacja.php'; // 2.13.0
         // Odpowiedzi klientów z Gmaila (2.12.0) — WP-Cron działa też poza kokpitem.
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-mime.php';
@@ -160,12 +161,14 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-zapis.php'; // 2.16.0: …zapis w WooCommerce, klucz jednorazowy
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zamowienie-reczne-edycja.php'; // 2.16.0: …poprawka zamówienia (✏️)
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-druk-sprawdzenie-panel.php'; // 2.16.0: …żądanie i skrypt paska „Zaznaczone”
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-pasek-zaznaczonych.php'; // 2.21.1: pasek „Zaznaczone” nad listą
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-orders-dashboard.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-galerie-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-galerie.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-usuwanie.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-duble-panel.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-wiadomosci-panel.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-szablony-panel.php'; // 2.22.0: zakładka „Szablony wiadomości”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-odpowiedzi-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-kwitek-panel.php'; // 2.18.0: …ustawienia połączenia
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-dokumenty-panel.php'; // …dokumenty przy zamówieniu

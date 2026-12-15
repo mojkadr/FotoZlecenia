@@ -446,30 +446,7 @@ class FotoZlecenia_Orders_Dashboard {
 
             <?php if ( ! $is_worker ) : ?>
             <?php FotoZlecenia_Zamowienie_Reczne_Widok::okno(); // 2.15.0: rodzaje — zwykłe, prywatne, pliki RAW. ?>
-            <?php $recent_batches = class_exists( 'FotoZlecenia_Print_Batch' ) ? FotoZlecenia_Print_Batch::recent( 25 ) : array(); ?>
-            <div id="pjo-pack-bar" style="display:none;background:#fff;border:1px solid #c3c4c7;padding:8px 12px;margin:10px 0;border-radius:4px;line-height:2;">
-                <strong><?php _e( 'Zaznaczone:', 'fotozlecenia' ); ?> <span id="pjo-pack-count">0</span></strong>
-                <button type="button" class="button button-primary" id="pjo-pack-build">🗂 <?php _e( 'Zbuduj NOWY folder druku', 'fotozlecenia' ); ?></button>
-                <span style="margin:0 4px;color:#aaa;">|</span>
-                <label><?php _e( 'albo dodaj do istniejącego:', 'fotozlecenia' ); ?>
-                    <select id="pjo-append-batch" style="max-width:240px;">
-                        <option value=""><?php _e( '— wybierz folder —', 'fotozlecenia' ); ?></option>
-                        <?php foreach ( $recent_batches as $b ) :
-                            $bn = $b['number'];
-                            $cnt = (int) $b['file_count'];
-                            $when = ! empty( $b['created_at'] ) ? mysql2date( 'd.m', $b['created_at'] ) : '';
-                            ?>
-                            <option value="<?php echo esc_attr( $bn ); ?>"><?php echo esc_html( $bn . ' · ' . $cnt . ' plik. · ' . $when ); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-                <button type="button" class="button" id="pjo-pack-append">➕ <?php _e( 'Dodaj', 'fotozlecenia' ); ?></button>
-                <span style="margin:0 4px;color:#aaa;">|</span>
-                <button type="button" class="button" id="pjo-pack-link">📦 <?php _e( 'Połącz w grupę pakowania', 'fotozlecenia' ); ?></button>
-                <span style="margin:0 4px;color:#aaa;">|</span>
-                <button type="button" class="button button-link-delete" id="pjo-usun" data-fz-usun>🗑 <?php _e( 'Usuń zaznaczone', 'fotozlecenia' ); ?></button>
-                <span id="pjo-pack-result" style="margin-left:8px;font-size:12px;"></span>
-            </div>
+            <?php FotoZlecenia_Pasek_Zaznaczonych::render( class_exists( 'FotoZlecenia_Print_Batch' ) ? FotoZlecenia_Print_Batch::recent( 25 ) : array() ); // 2.21.1: pasek w osobnym pliku. ?>
             <div id="pjo-druk-sprawdzenie" class="pjo-druk-sprawdzenie" data-fz-druk-stan="" style="display:none;"></div>
             <?php endif; ?>
 
@@ -507,7 +484,7 @@ class FotoZlecenia_Orders_Dashboard {
                     <th><?php _e( 'Klient', 'fotozlecenia' ); ?></th>
                     <?php if ( ! $is_worker ) : ?>
                         <th><?php _e( 'Email / Tel', 'fotozlecenia' ); ?></th>
-                        <th style="width:90px;"><?php _e( 'Kwota', 'fotozlecenia' ); ?></th>
+                        <th style="width:90px;" data-fz-kol-kwota><?php _e( 'Kwota', 'fotozlecenia' ); // 2.22.1: w linii tej kolumny zaczyna się okno wiadomości rozwiniętego wiersza. ?></th>
                         <th style="width:140px;"><?php _e( 'Status WC', 'fotozlecenia' ); ?></th>
                         <th style="width:140px;"><?php _e( 'Płatność', 'fotozlecenia' ); ?></th>
                     <?php endif; ?>
@@ -558,6 +535,10 @@ class FotoZlecenia_Orders_Dashboard {
         .pjo-orders-table .pjo-expand-btn { cursor:pointer; background:none; border:1px solid #c3c4c7; border-radius:4px; padding:2px 8px; font-weight:bold; }
         .pjo-orders-table .pjo-inline-edit { background:transparent; border:1px solid transparent; padding:4px; cursor:pointer; }
         .pjo-orders-table .pjo-inline-edit:hover { border-color:#c3c4c7; background:#fff; }
+        /* 2.22.1: lista mieści się na ekranie — lista statusu i długi e-mail nie rozpychają kolumn, przyciski akcji się zawijają. */
+        .pjo-orders-table select.pjo-inline-edit { max-width:150px; }
+        .pjo-orders-table a[href^="mailto:"], .pjo-orders-table .fz-lamliwe { overflow-wrap:anywhere; }
+        .pjo-orders-table .pjo-akcje .button { margin-bottom:2px; }
         .pjo-orders-table .pjo-fv-badge { background:#46b450; color:#fff; padding:2px 6px; border-radius:3px; font-size:11px; }
         .pjo-orders-table .pjo-note-badge { background:#ffba00; color:#fff; padding:2px 6px; border-radius:3px; font-size:11px; cursor:help; }
         .pjo-line-items-row td { background:#fafafa !important; padding:0 !important; }
@@ -1034,7 +1015,7 @@ class FotoZlecenia_Orders_Dashboard {
                 <?php endif; ?>
                 <?php echo $is_worker ? '' : FotoZlecenia_Dokumenty_Panel::znacznik( 'woo', $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
             </td>
-            <td style="white-space:nowrap;">
+            <td class="pjo-akcje"><?php // 2.22.1: przyciski i znaczki zawijają się — zakaz zawijania rozpychał listę poza ekran. ?>
                 <a href="<?php echo esc_url( $order->get_edit_order_url() ); ?>" target="_blank" class="button button-small" title="<?php esc_attr_e( 'Edytuj w WooCommerce', 'fotozlecenia' ); ?>">↗</a>
                 <?php if ( ! $is_worker ) : ?>
                     <?php if ( $is_manual ) : // 2.16.0: poprawka zamówienia spoza sklepu bez kasowania. ?>
@@ -1053,13 +1034,12 @@ class FotoZlecenia_Orders_Dashboard {
         </tr>
         <tr id="pjo-items-<?php echo esc_attr( $oid ); ?>" class="pjo-line-items-row" style="display:none;">
             <td colspan="<?php echo $is_worker ? 6 : 11; ?>"><!-- worker: 6 kolumn (bez cb/email/kwoty/statusu/banku), pełny widok: 11 -->
-                <?php if ( null === $galeria ) : ?>
-                    <div class="pjo-line-items-content" data-loaded="0"></div>
-                <?php else : // Zdjęcia z galerii od razu w stronie — pozycje Woo to tylko ceny z cennika. ?>
-                    <div class="pjo-line-items-content" data-loaded="1"><?php echo FotoZlecenia_Lista_Galerie::linie_html( $galeria ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?></div>
-                <?php endif; ?>
-                <?php echo $is_worker ? '' : FotoZlecenia_Dokumenty_Panel::panel( 'woo', $oid, ! in_array( $order->get_status(), FotoZlecenia_Dokumenty_Dane::WOO_BEZ_WPLATY, true ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
-                <?php echo $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'woo', $oid ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. ?>
+                <?php
+                // Zdjęcia z galerii od razu w stronie — pozycje Woo to tylko ceny z cennika; reszta ładuje się przy rozwinięciu.
+                $pozycje = null === $galeria ? '<div class="pjo-line-items-content" data-loaded="0"></div>' : '<div class="pjo-line-items-content" data-loaded="1">' . FotoZlecenia_Lista_Galerie::linie_html( $galeria ) . '</div>';
+                $pozycje .= $is_worker ? '' : FotoZlecenia_Dokumenty_Panel::panel( 'woo', $oid, ! in_array( $order->get_status(), FotoZlecenia_Dokumenty_Dane::WOO_BEZ_WPLATY, true ) );
+                echo FotoZlecenia_Wiadomosci_Panel::obok( $pozycje, $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'woo', $oid ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*. 2.22.0: wiadomości po prawej.
+                ?>
             </td>
         </tr>
         <?php

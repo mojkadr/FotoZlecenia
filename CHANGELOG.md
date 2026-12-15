@@ -1,5 +1,71 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.22.1] — 2026-12-14 — lista mieści się w oknie, okno wiadomości nie przesuwa widoku, kilka szablonów naraz
+
+### Fixed
+- **Lista zamówień była szersza niż okno przeglądarki** (na ekranie 1920 px przy powiększeniu strony 125%), więc
+  stronę dało się przesunąć w bok, a ✉ i rozwinięcie wiersza przesuwały widok w prawo. Szerokość wymuszały trzy rzeczy:
+  komórka akcji z zakazem zawijania (wszystkie przyciski i znaczki w jednej linii), lista statusu zamówienia sklepu
+  szeroka jak najdłuższa nazwa statusu i adres e-mail, którego przeglądarka sama nie łamie. Teraz przyciski akcji
+  zawijają się do kolejnych rzędów, lista statusu ma najwyżej 150 px (jak przy zamówieniach z galerii i z archiwum),
+  a długi adres łamie się w komórce. Na stronie testowej najmniejsza szerokość listy spadła z 1353 do 977 px — lista
+  mieści się w oknie od ok. 1180 px. W węższym oknie zostaje przewijanie w bok, a okno wiadomości trzyma się
+  widocznej części (punkt niżej).
+- **Otwarcie okna wiadomości przesuwało widok w prawo.** Lista zamówień bywa szersza niż ekran (dużo kolumn,
+  powiększenie strony), a od 2.22.0 okno wiadomości zajmowało prawą połowę całej listy — więc wychodziło za ekran
+  i przejście do pola treści przewijało stronę w bok. Rozwinięty wiersz zajmuje teraz tylko widoczną szerokość listy
+  (mierzoną na bieżąco, także po zmianie rozmiaru okna): pozycje po lewej, wiadomości po prawej, całość na ekranie.
+  Zostaje na ekranie także po przewinięciu listy w bok — przycisk ✉ stoi w kolumnie akcji, po prawej stronie listy,
+  więc kliknięty stamtąd otwiera okno bez ruszania widoku.
+- Pole treści wiadomości nie wystaje już o kilka pikseli poza okno wiadomości.
+
+### Added
+- **„+ Dodaj kolejny szablon”** w Ustawienia → „Szablony wiadomości”: kolejne puste wiersze bez zapisywania po
+  każdym szablonie (do limitu 30). Wiersz bez treści się nie zapisuje. Bez JavaScriptu zakładka działa jak w 2.22.0.
+
+### Changed
+- **Okno wiadomości jest węższe:** obok pozycji zamówienia ma najwyżej 420 px na treść (było do 760 px) i zaczyna
+  się w linii kolumny „Kwota” (było: w połowie rozwiniętego wiersza; bez tej kolumny, u pracownika recepcji — dalej
+  w połowie). Położenie liczy się z nagłówka listy, więc wiersz rozwija się od razu na miejscu, bez przeskoku. Gdy adres klienta i lista „Szablon:” nie mieszczą się w jednej linii,
+  lista schodzi pod adres.
+- Lista „Szablon:” stoi w jednej linii z adresem („Do:”), po prawej, tuż nad polem treści. Gdy nie ma jeszcze żadnego
+  szablonu, w tym miejscu jest odnośnik „dodaj pierwszy w ustawieniach” (w 2.22.0 nie było nic, więc nie było widać,
+  że szablony istnieją).
+
+## [2.22.0] — 2026-12-14 — wiadomości po prawej stronie i szablony wiadomości
+
+### Added
+- **Szablony wiadomości.** Nowa zakładka Ustawienia → „Szablony wiadomości”: nazwa i treść każdej powtarzalnej
+  wiadomości do klienta (do 30 szablonów, treść do 5000 znaków — tyle, ile mieści wiadomość). W oknie „Wiadomości
+  z klientem” nad polem treści jest lista „Szablon:” — wybrany szablon wskakuje do pola i można go poprawić przed
+  wysłaniem. Własnego tekstu szablon nie zastępuje bez pytania; po wysłaniu pole i lista wracają do stanu
+  wyjściowego. Bez zapisanych szablonów listy nie ma. Szablon bez nazwy dostaje nazwę z pierwszej linii treści.
+
+### Changed
+- **Okno wiadomości po prawej stronie rozwiniętego wiersza.** Na ekranie od 1101 px wiersz zamówienia dzieli się
+  na dwie równe części: po lewej pozycje zamówienia i dokument sprzedaży, po prawej wiadomości (najwyżej połowa
+  szerokości). Na węższym ekranie wiadomości zostają pod pozycjami, jak do 2.21.1. Pracownik recepcji (bez okna
+  wiadomości) widzi pozycje na całą szerokość. Dotyczy zamówień sklepu i zamówień z galerii.
+- Pole treści wiadomości ma 5 linii zamiast 3.
+
+### Pliki
+- Nowe: `includes/class-fz-szablony.php`, `admin/class-fz-szablony-panel.php`. Szablony leżą w opcji
+  `fotozlecenia_szablony_wiadomosci`; baza bez migracji.
+
+## [2.21.1] — 2026-12-14 — czytelniejszy pasek „Zaznaczone”
+
+### Changed
+- **Wyróżniony przycisk druku idzie za wyborem.** Bez folderu na liście wyróżniony jest „Zbuduj NOWY folder druku”.
+  Po wybraniu istniejącego folderu wyróżniony jest „+ Dodaj do 26TZ7” (z numerem folderu), a „Zbuduj NOWY” robi
+  się zwykłym przyciskiem. Do 2.21.0 wyróżniony był zawsze „Zbuduj NOWY”, także w trakcie dopisywania do folderu.
+- **Układ paska.** Licznik zaznaczonych w osobnej plakietce, druk w jednej ramce z etykietą (nowy folder albo
+  dopisanie do istniejącego), wybrany folder ma niebieską obwódkę. „Usuń zaznaczone” jest czerwone i dosunięte
+  do prawej, z dala od druku. Zniknęły kreski-rozdzielacze (przy jednym zaznaczonym zamówieniu stały dwie obok
+  siebie). Wynik łączenia w grupę i usuwania pokazuje się w osobnym wierszu pod przyciskami.
+- Pasek jest w osobnym pliku `admin/class-fz-pasek-zaznaczonych.php` (wydzielony z kokpitu). Identyfikatory
+  przycisków bez zmian.
+- Adres wtyczki w nagłówku: repozytorium nazywa się teraz `mojkadr/FotoZlecenia`.
+
 ## [2.21.0] — 2026-12-14 — ślad nadania dostępu i druk bez wpłaty
 
 Dwie poprawki z pierwszych dni pracy na `sesje.mojkadr.eu`.

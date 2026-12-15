@@ -70,7 +70,7 @@ class FotoZlecenia_Lista_Archiwum {
         echo '<td>' . esc_html( get_date_from_gmt( $w['utworzone'], 'Y-m-d' ) ) . '</td><td>#' . esc_html( $w['numer'] ) . '</td>';
         echo '<td>' . esc_html( $w['klient'] ) . ' <span class="pjo-galeria-badge" data-fz-archiwum-znacznik title="' . esc_attr__( 'Zamówienie ze starego sklepu — tylko w FotoZleceniach', 'fotozlecenia' ) . '">🗄 ' . esc_html__( 'archiwum', 'fotozlecenia' ) . '</span><br><small style="color:#646970">' . esc_html( $w['zrodlo'] ) . '</small></td>';
         if ( ! $is_worker ) {
-            echo '<td>' . esc_html( $w['email'] ) . ( '' === $w['telefon'] ? '' : '<br>' . esc_html( $w['telefon'] ) ) . '</td>';
+            echo '<td><span class="fz-lamliwe">' . esc_html( $w['email'] ) . '</span>' . ( '' === $w['telefon'] ? '' : '<br>' . esc_html( $w['telefon'] ) ) . '</td>';
             echo '<td><strong>' . esc_html( number_format_i18n( (int) $w['kwota'] / 100, 2 ) ) . ' zł</strong></td>';
             echo '<td>' . self::status_html( $w, $status ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- składane z esc_*.
             echo '<td>' . esc_html( $w['platnosc'] ) . ( null === $w['oplacone'] || '' === (string) $w['oplacone'] ? '' : '<br><small>' . esc_html( 'wpłata ' . get_date_from_gmt( $w['oplacone'], 'd.m.Y' ) ) . '</small>' ) . '</td>';
