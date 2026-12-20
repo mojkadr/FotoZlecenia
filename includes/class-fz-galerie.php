@@ -163,21 +163,25 @@ class FotoZlecenia_Galerie {
     /**
      * Wiersz raportu księgowego (2.6.0) dla opłaconego zamówienia z galerii; null = nie do raportu (czeka, anulowane,
      * albo zapłacone w kasie WooCommerce — to jest już w raporcie jako zamówienie sklepu). Kasa galerii nie liczy VAT.
+     * 2.24.0: `$takze_oczekujace` (raport według wpłat) — czekające na wpłatę też, z polem `oczekuje`: przelew mógł
+     * przyjść, zanim fotograf go potwierdził.
      */
-    public static function do_raportu( array $z, $data ) {
-        if ( 'paid' !== ( $z['status'] ?? '' ) || 'woo' === ( $z['kasa'] ?? '' ) ) {
+    public static function do_raportu( array $z, $data, $takze_oczekujace = false ) {
+        $oczekuje = $takze_oczekujace && 'pending' === ( $z['status'] ?? '' );
+        if ( ( 'paid' !== ( $z['status'] ?? '' ) && ! $oczekuje ) || 'woo' === ( $z['kasa'] ?? '' ) ) {
             return null;
         }
-        $kwota = round( (int) $z['kwota'] / 100, 2 );
-        return array(
+        $kwota  = round( (int) $z['kwota'] / 100, 2 );
+        $wiersz = array(
             'date_purchase'  => (string) $data,
             'order_number'   => (string) $z['numer'],
-            'status'         => 'Opłacone',
+            'status'         => $oczekuje ? 'Czeka na wpłatę' : 'Opłacone',
             'customer'       => (string) $z['klient'],
             'revenue_net'    => $kwota,
             'total_gross'    => $kwota,
             'payment_method' => ( 'pak' === $z['kasa'] ? 'Pakiet opłacony z góry' : 'Fluent Cart' ) . ' — galeria ' . $z['sesja'],
         );
+        return $oczekuje ? $wiersz + array( 'oczekuje' => true ) : $wiersz;
     }
 
     /* ---------------------------------------------------------------- FotoWybór (kontrakt) */
@@ -227,6 +231,19 @@ class FotoZlecenia_Galerie {
             return new WP_Error( 'fotozlecenia_stary_fotowybor', __( 'Usuwanie zamówień z galerii wymaga FotoWyboru 0.2.2 lub nowszego.', 'fotozlecenia' ) );
         }
         return \FotoWybor\Sprzedaz\Api\usun_z_galerii( $ids );
+    }
+
+    /**
+     * Anulowanie zamówień z galerii (2.25.0, API zleceń 11) — tylko nieopłacone; FotoWybór anuluje najpierw w kasie.
+     *
+     * @param int[] $ids
+     * @return array{anulowane: int[], bledy: array<string, string>}|WP_Error `anulowane` ma też pozostałe części wpłaty
+     */
+    public static function anuluj( array $ids ) {
+        if ( ! self::dostepne() || \FotoWybor\Sprzedaz\Api\API_ZLECENIA < 11 || ! function_exists( 'FotoWybor\Sprzedaz\Api\anuluj_w_galerii' ) ) {
+            return new WP_Error( 'fotozlecenia_stary_fotowybor', __( 'Anulowanie zamówień z galerii wymaga FotoWyboru 0.3.2 lub nowszego.', 'fotozlecenia' ) );
+        }
+        return \FotoWybor\Sprzedaz\Api\anuluj_w_galerii( $ids );
     }
 
     /**

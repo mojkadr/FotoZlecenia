@@ -401,6 +401,7 @@ class FotoZlecenia_Orders_Dashboard {
             </h1>
             <?php FotoZlecenia_FotoPanel::zakladki(); ?>
             <?php FotoZlecenia_Lista_Galerie::render_komunikat(); ?>
+            <?php if ( ! $is_worker ) { FotoZlecenia_Zastapione_Panel::komunikat( $galerie['zastapione'] ); } // 2.24.0: stare nieopłacone, klient zapłacił za nowe. ?>
             <?php if ( ! $is_worker ) { FotoZlecenia_Duble_Panel::pasek(); } // 2.17.0: zaległe duble opłaconych zamówień. ?>
             <?php if ( ! $is_worker ) { FotoZlecenia_Wiadomosci_Panel::powiadomienie(); } // 2.12.0: nowe odpowiedzi klientów. ?>
             <?php if ( '' !== $galerie['blad'] ) : ?>
@@ -432,7 +433,7 @@ class FotoZlecenia_Orders_Dashboard {
                         </select>
                     </label>
                     <label style="flex:1;min-width:200px;"><strong><?php _e( 'Szukaj:', 'fotozlecenia' ); ?></strong><br>
-                        <input type="search" name="search" value="<?php echo esc_attr( $f['search'] ); ?>" placeholder="<?php esc_attr_e( 'nr zam., klient, email…', 'fotozlecenia' ); ?>" style="width:100%;">
+                        <input type="search" name="search" value="<?php echo esc_attr( $f['search'] ); ?>" placeholder="<?php esc_attr_e( 'nr zam., klient, email… kilka naraz: 103, 104', 'fotozlecenia' ); ?>" style="width:100%;">
                     </label>
                     <label><strong><?php _e( '/strona:', 'fotozlecenia' ); ?></strong><br>
                         <input type="number" name="per_page" value="<?php echo esc_attr( $f['per_page'] ); ?>" min="10" max="200" style="width:70px;">
@@ -752,39 +753,44 @@ class FotoZlecenia_Orders_Dashboard {
                     })
                     .catch(function(e){ packLinkBtn.disabled = false; res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
             });
-            // 2.5.0: „Usuń zaznaczone” (np. zamówienia testowe). Wynik zostaje po odświeżeniu (sessionStorage), nad listą.
-            var usunBtn = document.getElementById('pjo-usun');
-            if (usunBtn) usunBtn.addEventListener('click', function() {
-                var b = selectedBuild();
-                var n = b.woo.length + b.galeria.length;
-                if (n < 1) return;
-                if (!confirm('Usunąć zaznaczone zamówienia (' + n + ')?\n\n• Zamówienia sklepu i spoza sklepu trafią do kosza WooCommerce — przywrócisz je w WooCommerce → Zamówienia → Kosz.\n• Zamówienia z galerii znikną z FotoWyboru. Ich zamówienie w Fluent Carcie usuwa się na stałe (prawdziwego opłaconego Fluent Cart nie usunie), z kasy WooCommerce idzie do kosza.\n• Linki do wydanych zdjęć cyfrowych tych zamówień wygasną.')) return;
-                var res = document.getElementById('pjo-pack-result');
-                usunBtn.disabled = true; res.textContent = '⏳ Usuwam…';
-                var fd = new FormData();
-                fd.append('action', 'fotozlecenia_usun_zamowienia');
-                fd.append('nonce', nonce);
-                appendBuild(fd, b);
-                fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
-                    .then(function(r){ return r.json(); })
-                    .then(function(j){
-                        usunBtn.disabled = false;
-                        if (!j.success) { res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
-                        var zapamietane = true;
-                        try { sessionStorage.setItem('fzUsunWynik', JSON.stringify({ tekst: j.data.tekst, bledy: j.data.bledy })); } catch (e) { zapamietane = false; }
-                        // Bez pamięci sesji (tryb prywatny) wynik zostaje w pasku, a listę odświeża się ręcznie.
-                        res.textContent = j.data.tekst + (zapamietane ? ' — odświeżam…' : ' — odśwież stronę, żeby zobaczyć listę.');
-                        if (zapamietane) setTimeout(function(){ location.reload(); }, 1200);
-                    })
-                    .catch(function(e){ usunBtn.disabled = false; res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
-            });
+            // 2.5.0: „Usuń zaznaczone” (np. zamówienia testowe), 2.25.0: „Anuluj zaznaczone” (np. zastąpione nowym).
+            // Wynik zostaje po odświeżeniu (sessionStorage), nad listą, pod znacznikiem swojej akcji.
+            function akcjaZaznaczonych(id, action, pytanie, czekam, znacznik) {
+                var btn = document.getElementById(id);
+                if (btn) btn.addEventListener('click', function() {
+                    var b = selectedBuild();
+                    var n = b.woo.length + b.galeria.length;
+                    if (n < 1) return;
+                    if (!confirm(pytanie.replace('%d', n))) return;
+                    var res = document.getElementById('pjo-pack-result');
+                    btn.disabled = true; res.textContent = czekam;
+                    var fd = new FormData();
+                    fd.append('action', action);
+                    fd.append('nonce', nonce);
+                    appendBuild(fd, b);
+                    fetch(ajaxUrl, { method:'POST', credentials:'same-origin', body:fd })
+                        .then(function(r){ return r.json(); })
+                        .then(function(j){
+                            btn.disabled = false;
+                            if (!j.success) { res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(j.data && j.data.message ? j.data.message : 'Błąd') + '</span>'; return; }
+                            var zapamietane = true;
+                            try { sessionStorage.setItem('fzUsunWynik', JSON.stringify({ tekst: j.data.tekst, bledy: j.data.bledy, znacznik: znacznik })); } catch (e) { zapamietane = false; }
+                            // Bez pamięci sesji (tryb prywatny) wynik zostaje w pasku, a listę odświeża się ręcznie.
+                            res.textContent = j.data.tekst + (zapamietane ? ' — odświeżam…' : ' — odśwież stronę, żeby zobaczyć listę.');
+                            if (zapamietane) setTimeout(function(){ location.reload(); }, 1200);
+                        })
+                        .catch(function(e){ btn.disabled = false; res.innerHTML = '<span class="pjo-st-error">❌ ' + esc(e.message) + '</span>'; });
+                });
+            }
+            akcjaZaznaczonych('pjo-usun', 'fotozlecenia_usun_zamowienia', 'Usunąć zaznaczone zamówienia (%d)?\n\n• Zamówienia sklepu i spoza sklepu trafią do kosza WooCommerce — przywrócisz je w WooCommerce → Zamówienia → Kosz.\n• Zamówienia z galerii znikną z FotoWyboru. Ich zamówienie w Fluent Carcie usuwa się na stałe (prawdziwego opłaconego Fluent Cart nie usunie), z kasy WooCommerce idzie do kosza.\n• Linki do wydanych zdjęć cyfrowych tych zamówień wygasną.\n\nZamówienie, które ma zostać w kasie, anuluj zamiast usuwać.', '⏳ Usuwam…', 'data-fz-usun-wynik');
+            akcjaZaznaczonych('pjo-anuluj', 'fotozlecenia_anuluj_zamowienia', 'Anulować zaznaczone zamówienia (%d)?\n\n• Anulować można tylko nieopłacone — opłacone zostaną bez zmian (te cofa zwrot w kasie).\n• Zamówienie zostaje w kasie i na liście ze statusem „Anulowane”; z galerii — razem z pozostałymi częściami tej samej wpłaty.\n• Klient nie dostaje maila o anulowaniu.\n• W Fluent Carcie anulowanego nie da się przywrócić — klient może zamówić od nowa.', '⏳ Anuluję…', 'data-fz-anuluj-wynik');
             (function pokazWynikUsuwania() {
                 var w = null;
                 try { w = JSON.parse(sessionStorage.getItem('fzUsunWynik') || 'null'); sessionStorage.removeItem('fzUsunWynik'); } catch (e) { w = null; }
                 if (!w) return;
                 var box = document.createElement('div');
                 box.className = 'notice inline ' + (w.bledy ? 'notice-warning' : 'notice-success');
-                box.setAttribute('data-fz-usun-wynik', w.bledy ? 'bledy' : 'ok');
+                box.setAttribute('data-fz-anuluj-wynik' === w.znacznik ? 'data-fz-anuluj-wynik' : 'data-fz-usun-wynik', w.bledy ? 'bledy' : 'ok');
                 box.innerHTML = '<p>' + esc(w.tekst) + '</p>';
                 var h1 = document.querySelector('.pjo-dashboard h1');
                 if (h1) h1.parentNode.insertBefore(box, h1.nextSibling);

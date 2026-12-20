@@ -137,8 +137,36 @@ class FotoZlecenia_Lista {
         if ( '' !== $status && ( self::STATUS_WC[ $status ] ?? '' ) !== $z['status'] ) {
             return false;
         }
-        $szukaj = mb_strtolower( ltrim( trim( (string) ( $f['search'] ?? '' ) ), '#' ) );
-        return '' === $szukaj || false !== mb_strpos( mb_strtolower( $z['numer'] . ' ' . $z['klient'] . ' ' . $z['sesja'] ), $szukaj );
+        return self::pasuje_do_fraz( $z['numer'] . ' ' . $z['klient'] . ' ' . $z['sesja'], (string) ( $f['search'] ?? '' ) );
+    }
+
+    /**
+     * Frazy z pola „Szukaj” (2.25.0): kilka zamówień naraz po przecinku albo średniku („103, 104”). Spacja frazy nie dzieli
+     * — „Jan Nowak” dalej szuka imienia z nazwiskiem. Bez „#”, małe litery, bez powtórek.
+     *
+     * @return list<string>
+     */
+    public static function frazy( $szukaj ) {
+        $frazy = array();
+        foreach ( preg_split( '/[,;]+/', (string) $szukaj ) as $fraza ) {
+            $fraza = mb_strtolower( ltrim( trim( (string) preg_replace( '/\s+/u', ' ', $fraza ) ), '#' ) );
+            if ( '' !== $fraza && ! in_array( $fraza, $frazy, true ) ) {
+                $frazy[] = $fraza;
+            }
+        }
+        return $frazy;
+    }
+
+    /** Tekst wiersza pasuje do którejkolwiek frazy (bez fraz = pasuje). */
+    public static function pasuje_do_fraz( $tekst, $szukaj ) {
+        $frazy = self::frazy( $szukaj );
+        $tekst = mb_strtolower( (string) $tekst );
+        foreach ( $frazy as $fraza ) {
+            if ( false !== mb_strpos( $tekst, $fraza ) ) {
+                return true;
+            }
+        }
+        return array() === $frazy;
     }
 
     /** Zamówienia spoza sklepu (galerie, archiwum) od najnowszych — w tej kolejności stoją na liście. */

@@ -144,8 +144,7 @@ class FotoZlecenia_Archiwum {
         if ( '' !== $fv && (int) $fv !== (int) ( $w['faktura'] ?? 0 ) ) {
             return false;
         }
-        $szukaj = mb_strtolower( ltrim( trim( (string) ( $f['search'] ?? '' ) ), '#' ) );
-        return '' === $szukaj || false !== mb_strpos( mb_strtolower( $w['numer'] . ' ' . $w['klient'] . ' ' . $w['email'] ), $szukaj );
+        return FotoZlecenia_Lista::pasuje_do_fraz( $w['numer'] . ' ' . $w['klient'] . ' ' . $w['email'], (string) ( $f['search'] ?? '' ) );
     }
 
     /**

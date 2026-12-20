@@ -33,15 +33,40 @@ class FotoZlecenia_Raport_Zrodla {
         return get_gmt_from_date( $data . ' ' . $godzina, 'Y-m-d H:i:s' );
     }
 
-    /** Opłacone zamówienia z galerii FotoWyboru z zakresu (bez FotoWyboru — nic). */
-    public static function galerie( $date_from, $date_to ) {
+    /**
+     * Raport według wpłat (2.24.0). Przelew mógł przyjść, zanim zamówienie potwierdzono, więc dochodzą czekające na
+     * wpłatę (galerie: `pending`, sklep: wstrzymane — z polem `oczekuje`) i zwrócone zamówienia sklepu (wpłata była,
+     * zwrot wyszedł później). Galerie miesiąc po miesiącu: FotoWybór oddaje najwyżej 500 zamówień na zapytanie, od
+     * najnowszych, więc zakres kilku miesięcy naraz gubiłby po cichu najstarsze.
+     */
+    public static function do_wplat( $date_from, $date_to ) {
+        $generator  = FotoZlecenia_Accounting_Table_Generator::get_instance();
+        $wstrzymane = array_map( static fn ( array $w ): array => $w + array( 'oczekuje' => true ), $generator->get_woo_orders( $date_from, $date_to, array( 'on-hold' ) ) );
+        $galerie    = array();
+        foreach ( self::miesiace( $date_from, $date_to ) as $m ) {
+            $galerie = array_merge( $galerie, self::galerie( $m[0], $m[1], true ) );
+        }
+        return array_merge( $generator->get_woo_orders( $date_from, $date_to, array( 'completed', 'processing', 'refunded' ) ), $wstrzymane, $galerie, self::archiwum( $date_from, $date_to ) );
+    }
+
+    /** Zakres dni → kolejne miesiące kalendarzowe przycięte do zakresu. @return list<array{0: string, 1: string}> */
+    public static function miesiace( $od, $do ) {
+        $out = array();
+        for ( $poczatek = substr( $od, 0, 7 ) . '-01'; $poczatek <= $do; $poczatek = gmdate( 'Y-m-d', strtotime( $poczatek . ' +1 month UTC' ) ) ) {
+            $out[] = array( max( $od, $poczatek ), min( $do, gmdate( 'Y-m-t', strtotime( $poczatek . ' UTC' ) ) ) );
+        }
+        return $out;
+    }
+
+    /** Opłacone zamówienia z galerii FotoWyboru z zakresu (bez FotoWyboru — nic); 2.24.0: też czekające na wpłatę. */
+    public static function galerie( $date_from, $date_to, $takze_oczekujace = false ) {
         if ( ! FotoZlecenia_Galerie::dostepne() ) {
             return array();
         }
         $lista = FotoZlecenia_Galerie::zamowienia( array( 'od' => self::gmt( $date_from, '00:00:00' ), 'do' => self::gmt( $date_to, '23:59:59' ), 'limit' => 500 ) );
         $out   = array();
         foreach ( is_wp_error( $lista ) ? array() : $lista as $z ) {
-            $wiersz = FotoZlecenia_Galerie::do_raportu( $z, get_date_from_gmt( $z['utworzone'], 'Y-m-d' ) );
+            $wiersz = FotoZlecenia_Galerie::do_raportu( $z, get_date_from_gmt( $z['utworzone'], 'Y-m-d' ), $takze_oczekujace );
             if ( null !== $wiersz ) {
                 $out[] = $wiersz;
             }

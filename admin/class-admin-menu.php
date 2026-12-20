@@ -127,7 +127,7 @@ class FotoZlecenia_Admin_Menu {
                         <?php if ( current_user_can( 'fotozlecenia_export_accounting' ) ) : ?>
                         <li>
                             <strong><?php _e( 'Raport księgowy', 'fotozlecenia' ); ?></strong> —
-                            <?php _e( 'Generuj zestawienia transakcji dla księgowej z wybranego zakresu dat.', 'fotozlecenia' ); ?>
+                            <?php _e( 'Zestawienie transakcji dla księgowej z wyciągu bankowego MT940 — miesiąc po miesiącu.', 'fotozlecenia' ); ?>
                             <a href="<?php echo esc_url( admin_url( 'admin.php?page=fotozlecenia-accounting-report' ) ); ?>" class="button">
                                 <?php _e( 'Otwórz', 'fotozlecenia' ); ?>
                             </a>
@@ -233,14 +233,6 @@ class FotoZlecenia_Admin_Menu {
             array(),
             FOTOZLECENIA_VERSION
         );
-
-        // Dodaj skrypty
-        wp_enqueue_script(
-            'fotozlecenia-admin-scripts',
-            FOTOZLECENIA_PLUGIN_URL . 'admin/js/admin-scripts.js',
-            array( 'jquery' ),
-            FOTOZLECENIA_VERSION,
-            true
-        );
+        // 2.25.1: bez admin-scripts.js — obsługiwał tylko usunięty formularz raportu (daty, szybkie przyciski).
     }
 }

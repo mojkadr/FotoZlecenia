@@ -4,7 +4,7 @@
 //   NODE_PATH=D:\CLAUDE\node-tools\node_modules node tests/e2e/kwitek-menu.e2e.js <adres> <zrzuty> [edge|firefox]
 // Sprawdza: „Kwitek” w menu FotoPanelu nad FotoDostępem (2.23.1), raport schowany w menu; ustawienia Kwitka zapisują
 // się na nowym ekranie (zły adres → odmowa i powrót na ekran Kwitka); zakładka „Raport księgowy” z podświetlonym
-// „Kwitkiem” i pobraniem CSV; w FotoZleceniach nie ma ani raportu, ani zakładki Kwitka; bez FotoPanelu „Kwitek”
+// „Kwitkiem” i samym zestawieniem z wyciągu (2.25.1: bez starego formularza dat); w FotoZleceniach nie ma ani raportu, ani zakładki Kwitka; bez FotoPanelu „Kwitek”
 // stoi w menu FotoZleceń. Logowanie: admin / password (domyślne konto Playgroundu).
 const path = require('path');
 const { chromium, firefox } = require('playwright-core');
@@ -74,9 +74,12 @@ const teksty = (l) => l.allInnerTexts().then((t) => t.map((x) => x.trim()));
   check('raport pod starym adresem, nagłówek „Raport księgowy”', /page=fotozlecenia-accounting-report/.test(page.url()) && 'Raport księgowy' === await h1(page), `${page.url()} ${await h1(page)}`);
   check('aktywna zakładka „Raport księgowy”, bez zakładek FotoZleceń', 'fotozlecenia-accounting-report' === await aktywna() && 0 === await page.locator('[data-fz-zakladki]').count(), String(await aktywna()));
   check('w menu podświetlony „Kwitek” (nie „FotoZlecenia”)', (await biezaca() || '').endsWith('page=fotozlecenia-kwitek') && /wp-has-current-submenu/.test(await fp.getAttribute('class')), await biezaca());
-  await page.selectOption('[name=export_format]', 'csv');
-  const [plik] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }).catch(() => null), page.locator('button[name=fotozlecenia_export_accounting]').click()]);
-  check('„Generuj” pobiera plik raportu', null !== plik && /\.(csv|xlsx)$/.test(plik.suggestedFilename()), plik ? plik.suggestedFilename() : `brak pobrania; ${page.url()}`);
+  // 2.25.1: stary formularz (zakres dat → zamówienia według daty zakupu) usunięty; na zakładce jest tylko zestawienie
+  // z wyciągu MT940 (pobranie pliku sprawdza raport-miesieczny.e2e.js na zmyślonym wyciągu).
+  const stary = { formularz: await page.locator('input[name=action][value=fotozlecenia_export_accounting]').count(), daty: await page.locator('#date_from, #date_to').count(), skrypt: await page.locator('script[src*="admin-scripts.js"]').count() };
+  check('bez starego formularza raportu (daty, przycisk, skrypt dat)', '{"formularz":0,"daty":0,"skrypt":0}' === JSON.stringify(stary), JSON.stringify(stary));
+  const karty = await page.locator('.wrap > .card').count();
+  check('jedyna karta: zestawienie z wyciągu MT940', 1 === karty && 1 === await page.locator('.wrap > .card[data-fz-raport-miesieczny] input[name=action][value=fotozlecenia_raport_miesieczny]').count(), `kart: ${karty}`);
   await zrzut('3-raport');
 
   console.log('-- FotoZlecenia bez raportu i bez Kwitka --');

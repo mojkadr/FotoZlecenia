@@ -8,6 +8,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/includes/class-pjo-qnap-client.php';
+require_once dirname( __DIR__ ) . '/includes/class-fz-lista.php'; // 2.25.0: frazy wyszukiwania wspólne z listą.
 require_once dirname( __DIR__ ) . '/includes/class-fz-archiwum.php';
 
 /* --- kwoty */
@@ -71,6 +73,7 @@ t_assert( 'error: pusta paczka → zero wszystkiego', FotoZlecenia_Archiwum::pla
 /* --- filtry listy „Zamówienia” na wierszach archiwum */
 $a = array( 'numer' => '15330', 'klient' => 'Anna Testowa', 'email' => 'anna.test@example.invalid', 'status' => 'wc-on-hold', 'status_lokalny' => 'wc-completed', 'faktura' => '1' );
 t_assert( 'filtr statusu po statusie obowiązującym (zmienionym w panelu), szukaj po numerze z „#”, kliencie i e-mailu', array( FotoZlecenia_Archiwum::pasuje( $a, array( 'status' => 'wc-completed' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'search' => '#15330' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'search' => 'TESTOWA' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'search' => 'anna.test@' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'wants_invoice' => '1' ) ) ), array( true, true, true, true, true ) );
+t_assert( '2.25.0 szukaj kilku naraz: „Kowalska, #15330” pasuje po numerze; „Kowalska, 999” nie', array( FotoZlecenia_Archiwum::pasuje( $a, array( 'search' => 'Kowalska, #15330' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'search' => 'Kowalska, 999' ) ) ), array( true, false ) );
 t_assert( 'error: inny status (także stary ze sklepu), inna fraza, „bez FV” przy zamówieniu z FV → nie pasuje', array( FotoZlecenia_Archiwum::pasuje( $a, array( 'status' => 'wc-on-hold' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'search' => 'Kowalska' ) ), FotoZlecenia_Archiwum::pasuje( $a, array( 'wants_invoice' => '0' ) ) ), array( false, false, false ) );
 
 /* --- raport księgowy: wiersz archiwum w kształcie wiersza sklepu */
@@ -90,6 +93,17 @@ t_assert(
 	array( 'date_purchase' => '2026-12-03', 'order_number' => '34', 'status' => 'Opłacone', 'customer' => 'Zosia K, Janek K', 'revenue_net' => 125.5, 'total_gross' => 125.5, 'payment_method' => 'Fluent Cart — galeria Motylki — zima 2026' )
 );
 t_assert( 'error: czeka na wpłatę, anulowane i zapłacone w kasie Woo (są już w raporcie jako zamówienie sklepu) → null', array( FotoZlecenia_Galerie::do_raportu( array( 'status' => 'pending' ) + $zg, '2026-12-03' ), FotoZlecenia_Galerie::do_raportu( array( 'status' => 'cancelled' ) + $zg, '2026-12-03' ), FotoZlecenia_Galerie::do_raportu( array( 'kasa' => 'woo' ) + $zg, '2026-12-03' ) ), array( null, null, null ) );
+t_assert(
+	'raport według wpłat (2.24.0): czekające na wpłatę z polem „oczekuje”; anulowane dalej nie',
+	array( FotoZlecenia_Galerie::do_raportu( array( 'status' => 'pending' ) + $zg, '2026-12-03', true ), FotoZlecenia_Galerie::do_raportu( array( 'status' => 'cancelled' ) + $zg, '2026-12-03', true ) ),
+	array( array( 'date_purchase' => '2026-12-03', 'order_number' => '34', 'status' => 'Czeka na wpłatę', 'customer' => 'Zosia K, Janek K', 'revenue_net' => 125.5, 'total_gross' => 125.5, 'payment_method' => 'Fluent Cart — galeria Motylki — zima 2026', 'oczekuje' => true ), null )
+);
+require_once dirname( __DIR__ ) . '/includes/class-fz-raport-zrodla.php';
+t_assert(
+	'raport według wpłat: zakres → miesiące przycięte do zakresu (galerie po miesiącu — FotoWybór oddaje do 500 na zapytanie), także przez Nowy Rok',
+	array( FotoZlecenia_Raport_Zrodla::miesiace( '2026-09-09', '2026-11-16' ), FotoZlecenia_Raport_Zrodla::miesiace( '2026-12-20', '2027-01-05' ) ),
+	array( array( array( '2026-09-09', '2026-09-30' ), array( '2026-10-01', '2026-10-31' ), array( '2026-11-01', '2026-11-16' ) ), array( array( '2026-12-20', '2026-12-31' ), array( '2027-01-01', '2027-01-05' ) ) )
+);
 
 /* --- paczka na serwerze: sumy kontrolne, źródło z manifestu, nazwa katalogu */
 require_once dirname( __DIR__ ) . '/includes/class-fz-archiwum-paczki.php';

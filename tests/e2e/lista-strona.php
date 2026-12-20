@@ -196,7 +196,8 @@ echo '<tbody>';
 $wiersz_woo->invoke( $kokpit, $zamowienie( 9201 ), false, $statusy, array(), array( 9201 => $meta ), null, '' );
 $wiersz_woo->invoke( $kokpit, $zamowienie( 9202, array( 'status' => 'do-druku', 'meta' => array( '_pjo_manual_order' => 'yes' ) ) ), false, $statusy, array( 9202 => array( 'siblings' => array( 9201 ), 'reason' => 'email' ) ), array( 9202 => $meta ), null, '' );
 FotoZlecenia_Lista_Galerie::render_wiersz( $galeria( 31, 'paid' ), false, '', '26TZ7' );
-FotoZlecenia_Lista_Galerie::render_wiersz( $galeria( 32, 'pending' ), false, '2026-12-14', '' );
+// 2.24.0: nieopłacone, a klient zapłacił już za nowe zamówienie — najdłuższy tekst w kolumnie stanu.
+FotoZlecenia_Lista_Galerie::render_wiersz( array( 'zastapione' => array( 'numery' => array( '346', '347' ), 'oplacone' => '2026-12-14 09:05:00', 'ta_sama_sesja' => true ) ) + $galeria( 32, 'pending' ), false, '2026-12-14', '' );
 FotoZlecenia_Lista_Archiwum::render_wiersz( $archiwum, false );
 echo '</tbody></table>';
 ?>

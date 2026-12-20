@@ -44,6 +44,9 @@ const check = (label, ok, detail = '') => { console.log(`  ${ok ? 'OK  ' : 'FAIL
   console.log('-- lista mieści się w oknie przeglądarki --');
   const wierszy = await page.locator('.pjo-orders-table > tbody > tr:not(.pjo-line-items-row)').count();
   check('strona ma wiersze każdego rodzaju: sklep, spoza sklepu, galeria (opłacone i czekające), archiwum', wierszy === 5 && await page.locator('.pjo-akcje').count() === 2 && await page.locator('[data-fz-galeria-wiersz]').count() === 2 && await page.locator('[data-fz-archiwum-wiersz]').count() === 1, String(wierszy));
+  // 2.24.0: czekające na wpłatę, choć klient zapłacił już za nowe — znaczek w kolumnie stanu (najdłuższy tekst w niej).
+  const znaczek = await page.locator('[data-fz-galeria-wiersz="32"] [data-fz-zastapione="346,347"]').innerText().catch(() => '');
+  check('czekające na wpłatę ze znaczkiem „Prawdopodobnie zastąpione przez #346, #347”', znaczek.includes('Prawdopodobnie zastąpione przez #346, #347 (opłacone 14.12)'), znaczek);
   for (const szer of [1920, 1522, 1280]) {
     await page.setViewportSize({ width: szer, height: 900 });
     await klatki();

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 2.23.0 — stawia lokalny WordPress (Playground CLI, PHP 8.1 jak u Izy, SQLite, bez Woo) z paczkami FotoPanelu,
 # FotoWyboru, FotoDostępu i FotoZleceń, puszcza tests/e2e/kwitek-menu.e2e.js w Edge i Firefoksie, gasi serwer.
+# 2.24.0: przed nim tests/e2e/raport-miesieczny.e2e.js (raport miesięczny według wpłat — zanim menu test wyłącza moduły).
+# 2.25.0: i tests/e2e/anulowanie.e2e.js — z atrapą kasy „fc” (tests/e2e/atrapa-kasy, wtyczka tylko w tym WordPressie).
 #   bash tests/e2e/kwitek-menu.sh                                   → paczka z VERSION; kod 1 przy FAIL
 #   bash tests/e2e/kwitek-menu.sh releases/fotozlecenia-2.22.1.zip  → kontrola negatywna: stara paczka MUSI paść
 # Paczki rdzenia: ../fotopanel/dist (wersje jak na sesje.). Zrzuty: katalog roboczy wypisany na końcu.
@@ -15,7 +17,7 @@ PORT="${KWITEK_PORT:-9431}"
 
 ROB="$(cygpath -m "$(mktemp -d)" 2>/dev/null || mktemp -d)"
 mkdir -p "$ROB/wtyczki" "$ROB/zrzuty" "$ROB/gotowe"
-for Z in "$FP/dist/fotopanel-0.2.12.zip" "$FP/dist/fotowybor-0.3.1.zip" "$FP/dist/fotodostep-0.3.6.zip" "$PACZKA"; do
+for Z in "$FP/dist/fotopanel-0.2.12.zip" "$FP/dist/fotowybor-0.3.2.zip" "$FP/dist/fotodostep-0.3.6.zip" "$PACZKA"; do
 	unzip -qo "$Z" -d "$ROB/wtyczki"
 done
 cat > "$ROB/blueprint.json" <<'JSON'
@@ -25,6 +27,7 @@ cat > "$ROB/blueprint.json" <<'JSON'
     { "step": "activatePlugin", "pluginPath": "fotowybor/fotowybor.php" },
     { "step": "activatePlugin", "pluginPath": "fotodostep/fotodostep.php" },
     { "step": "activatePlugin", "pluginPath": "fotozlecenia/fotozlecenia.php" },
+    { "step": "activatePlugin", "pluginPath": "fz-e2e-atrapa-kasy/atrapa-kasy.php" },
     { "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; file_put_contents( '/gotowe/aktywne.txt', implode( ' ', get_option( 'active_plugins' ) ) );" }
   ]
 }
@@ -34,6 +37,7 @@ MONTAZ=()
 for W in fotopanel fotowybor fotodostep fotozlecenia; do
 	MONTAZ+=(--mount-dir "$ROB/wtyczki/$W" "/wordpress/wp-content/plugins/$W")
 done
+ATRAPA=(--mount-dir "$(sciezka "$FZ/tests/e2e/atrapa-kasy")" /wordpress/wp-content/plugins/fz-e2e-atrapa-kasy)
 # Serwer Playgroundu słucha na wszystkich interfejsach, a testowy WordPress ma hasło admin/password — wiązanie z 127.0.0.1
 # przez `node --require` (Zasoby/Wtyczki WordPress/Proba-wtyczki-na-lokalnym-WordPressie-Playground.md). `kill` na
 # powłoce nie zabija procesu node pod Windows — gaszenie po porcie.
@@ -43,7 +47,7 @@ nasluchuje() { netstat -ano | grep -E "[:.]$PORT[[:space:]].*LISTENING"; }
 zgas() { for P in $(nasluchuje | awk '{print $NF}' | sort -u); do taskkill //PID "$P" //T //F > /dev/null 2>&1 || true; done; }
 [ -z "$(nasluchuje)" ] || { echo "FAIL: port $PORT zajęty (inny serwer?) — ustaw KWITEK_PORT"; exit 1; }
 NODE_OPTIONS="--require=$LOKALNIE" MSYS_NO_PATHCONV=1 npx -y @wp-playground/cli@3.1.63 server --php=8.1 --port="$PORT" \
-	--blueprint="$ROB/blueprint.json" "${MONTAZ[@]}" --mount-dir "$ROB/gotowe" /gotowe > "$ROB/serwer.log" 2>&1 &
+	--blueprint="$ROB/blueprint.json" "${MONTAZ[@]}" "${ATRAPA[@]}" --mount-dir "$ROB/gotowe" /gotowe > "$ROB/serwer.log" 2>&1 &
 SERWER=$!
 trap 'zgas' EXIT
 
@@ -55,8 +59,8 @@ for _ in $(seq 1 120); do
 	sleep 2
 done
 [ -s "$ROB/gotowe/aktywne.txt" ] || { tail -20 "$ROB/serwer.log"; echo "FAIL: blueprint nie doszedł do końca"; exit 1; }
-for W in fotopanel fotowybor fotodostep fotozlecenia; do
-	grep -q "$W/$W.php" "$ROB/gotowe/aktywne.txt" || { echo "FAIL: $W nie jest włączony: $(cat "$ROB/gotowe/aktywne.txt")"; exit 1; }
+for W in fotopanel/fotopanel fotowybor/fotowybor fotodostep/fotodostep fotozlecenia/fotozlecenia fz-e2e-atrapa-kasy/atrapa-kasy; do
+	grep -q "$W.php" "$ROB/gotowe/aktywne.txt" || { echo "FAIL: $W nie jest włączony: $(cat "$ROB/gotowe/aktywne.txt")"; exit 1; }
 done
 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/wp-login.php" || { tail -20 "$ROB/serwer.log"; echo "FAIL: serwer nie odpowiada"; exit 1; }
 nasluchuje | grep -qvE "127\.0\.0\.1:$PORT[[:space:]]" && { nasluchuje; echo "FAIL: serwer słucha poza 127.0.0.1"; exit 1; }
@@ -64,8 +68,11 @@ echo "serwer: $(nasluchuje | awk '{print $2}' | sort -u | tr '\n' ' ')"
 
 echo "paczka: $PACZKA"
 ZLE=0
-for SILNIK in edge firefox; do
-	NODE_PATH="${NODE_PATH:-D:/CLAUDE/node-tools/node_modules}" node "$FZ/tests/e2e/kwitek-menu.e2e.js" "http://127.0.0.1:$PORT" "$ROB/zrzuty" "$SILNIK" || ZLE=1
+for TEST in raport-miesieczny anulowanie kwitek-menu; do
+	for SILNIK in edge firefox; do
+		echo "== $TEST ($SILNIK)"
+		NODE_PATH="${NODE_PATH:-D:/CLAUDE/node-tools/node_modules}" node "$FZ/tests/e2e/$TEST.e2e.js" "http://127.0.0.1:$PORT" "$ROB/zrzuty" "$SILNIK" || ZLE=1
+	done
 done
 grep -iE 'PHP (Fatal|Warning|Deprecated)' "$ROB/serwer.log" && { echo "FAIL: ostrzeżenia PHP w logu serwera"; ZLE=1; }
 zgas
@@ -73,8 +80,8 @@ zgas
 
 # Część PHP etapu `stan` skryptu wdrożenia — na tym samym zestawie wtyczek, zanim pójdzie na serwer.
 mkdir -p "$ROB/stan"
-sed -n '/^<?php$/,/^PHP$/p' "$FZ/tools/sesje-wdrozenie-fz2231.sh" | sed '$d' > "$ROB/stan/stan.php"
-[ -s "$ROB/stan/stan.php" ] || { echo "FAIL: nie wyciąłem części PHP z tools/sesje-wdrozenie-fz2231.sh"; exit 1; }
+sed -n '/^<?php$/,/^PHP$/p' "$FZ/tools/sesje-wdrozenie-fz2250.sh" | sed '$d' > "$ROB/stan/stan.php"
+[ -s "$ROB/stan/stan.php" ] || { echo "FAIL: nie wyciąłem części PHP z tools/sesje-wdrozenie-fz2250.sh"; exit 1; }
 cat > "$ROB/stan/uruchom.php" <<'PHP'
 <?php
 require '/wordpress/wp-load.php';

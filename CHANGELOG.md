@@ -1,5 +1,97 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.25.1] — 2026-12-20 — bez starego formularza raportu księgowego
+
+### Removed
+- **Stary formularz „Generuj zestawienie transakcji”** (zakres dat → zamówienia według daty zakupu, opcjonalny wyciąg
+  PDF/CSV, Excel albo CSV) z Kwitek → „Raport księgowy”. Zestawienie z wyciągu MT940 (2.24.0, układ księgowej od
+  2.25.0) ma te same kolumny i te same źródła (sklep, galerie, archiwum starego sklepu), a do tego miesiące według
+  daty wpłaty, zwroty, druk i arkusz kontrolny — teraz jest jedyną treścią tej zakładki. Przychód z okresu według daty
+  zamówienia pokazuje dalej aplikacja na telefon. Usunięte razem z formularzem: `includes/class-excel-exporter.php`,
+  `admin/js/admin-scripts.js` (domyślne daty i szybkie przyciski zakresu), `generate_table_data()` w generatorze
+  tabeli. Zostają: adres strony, `get_company_info()` (nagłówek zestawienia), czytnik wyciągu PDF/CSV (lista
+  zamówień z galerii) i `get_orders()` / `get_woo_orders()` (źródła zestawienia i aplikacji).
+
+## [2.25.0] — 2026-12-20 — zestawienie dla księgowej z wyciągu, anulowanie zamówień, kilka zamówień w wyszukiwarce
+
+### Changed
+- **Zestawienie transakcji z wyciągu w układzie, którego oczekuje księgowa** (Kwitek → „Raport księgowy”, karta
+  „Zestawienie transakcji z wyciągu”, format XLSX). Każdy miesiąc ma swój arkusz („2026.12”): u góry firma i miesiąc,
+  tabela Data zakupu | Nr zam. | Status | Klient | Przychód netto | Sposób płatności | Data płatności | Uwagi — jak
+  w zestawieniu, które księgowa dostaje od początku. Arkusz jest gotowy do druku: A4 poziomo, wiersz nagłówków na
+  każdej stronie, a każda strona kończy się blokiem SUMA STRONY / Z PRZENIESIENIA / RAZEM (formuły Excela) z numerem
+  strony „1z3”. Pod ostatnim RAZEM — miejsce na podpis. Nazwa pliku: „Zestawienie-transakcji-2026.12.xlsx” (kilka
+  miesięcy: „Zestawienie-transakcji-2026.11-2026.12.xlsx”).
+  - **Zwroty opisują się same**: wiersz zwrotu ma w uwagach „Zwrot do zamówienia nr 123 (wpłata 02.12)”, a wiersz
+    zamówienia — „zwrot: kwota (data)”. Zwroty „osobno” mają własną stronę miesiąca z RAZEM ZWROTY; przy „pomniejszają
+    przychód” stoją w tabeli z kwotą na minusie.
+  - Wypłata do zamówienia najpierw oddaje **nadpłatę** (klient zapłacił dwa razy): ta część nigdy nie była przychodem,
+    więc go nie pomniejsza — w uwagach „zwrot nadpłaty”. Dopiero reszta jest zwrotem sprzedaży.
+  - **Bez kosztów i przelewów wewnętrznych**: w zestawieniu są tylko wpłaty za zamówienia i zwroty do zamówień. Wydatki
+    (np. faktura księgowej) oraz przelewy własne i wewnętrzne nie trafiają ani do zestawienia, ani do listy „do
+    sprawdzenia”.
+  - Na końcu skoroszytu arkusz „Kontrola (nie drukuj)” — dla Ciebie, nie dla księgowej: podsumowanie miesięcy,
+    zamówienia do potwierdzenia w sklepie, wpływy bez zamówienia i zamówienia bez wpłaty. CSV — te same tabele jedna
+    pod drugą.
+- **Komunikat o zamówieniach zastąpionych** podpowiada „Anuluj zaznaczone” albo usunięcie, a link przy zamówieniu
+  pokazuje na liście stare i nowe naraz („102, 146”) — oba widać obok siebie, zanim zdecydujesz. Znaczek pod „Czeka na
+  wpłatę” kończy się „do anulowania albo usunięcia”.
+- Pytanie przy „Usuń zaznaczone” przypomina, że zamówienie, które ma zostać w kasie, lepiej anulować.
+
+### Added
+- **„Anuluj zaznaczone” na liście zamówień**, obok „Usuń zaznaczone” — dla zamówienia, którego nikt nie opłaci, a które
+  nie powinno zniknąć (zwykle stare, zastąpione nowym). Anulować można tylko **nieopłacone**:
+  - z galerii — FotoWybór anuluje je najpierw w kasie (Fluent Cart albo WooCommerce), potem w galerii, razem
+    z pozostałymi częściami tej samej wpłaty (koszyk na kilka sesji). Gdy kasa odmówi, zamówienie zostaje bez zmian,
+    a powód widać w komunikacie nad listą;
+  - ze sklepu — status „Anulowane” w WooCommerce, tylko gdy czeka na wpłatę (oczekujące, wstrzymane, nieudane).
+    Opłacone cofa zwrot w WooCommerce.
+  - Zamówienie zostaje w kasie i na liście ze statusem „Anulowane”. Klient nie dostaje maila: Fluent Cart takiego
+    nie ma, a mail WooCommerce do klienta o anulowaniu (dziś wyłączony na obu stronach, ale da się go włączyć) jest
+    wyłączony na czas tej jednej akcji (nie obejmie go tylko wysyłka maili odkładana na później — w WooCommerce
+    wyłączona). Mail WooCommerce do sklepu („Anulowane zamówienie”) przychodzi jak zwykle.
+    W Fluent Carcie anulowania nie da się cofnąć.
+  - Zamówienia z galerii wymagają FotoWyboru 0.3.2 — ze starszym dostają komunikat „wymaga FotoWyboru 0.3.2 lub
+    nowszego”, a zamówienia sklepu z tego samego zaznaczenia anulują się normalnie.
+- **Kilka zamówień naraz w wyszukiwarce listy**: „103, 104” albo „103; 104” pokazuje oba. Spacja dalej nie dzieli
+  frazy — „Jan Nowak” szuka imienia z nazwiskiem.
+
+### Fixed
+- CSV raportu miesięcznego: nagłówek miesiąca „=== 2026.12 ===” Excel brał za formułę. Teraz: „Miesiąc: 2026.12”.
+
+## [2.24.0] — 2026-12-20 — raport miesięczny według wpłat, zamówienia zastąpione nowymi
+
+### Added
+- **Raport miesięczny według daty wpłaty** (Kwitek → „Raport księgowy”, druga karta pod zestawieniem): wgrywasz
+  wyciąg z banku w formacie **MT940** (plik `.sta`) z jednego albo kilku miesięcy — jeden plik albo kilka naraz,
+  powtórzone operacje liczą się raz — i dostajesz zestawienie, w którym zamówienie stoi w miesiącu, w którym bank
+  zaksięgował wpłatę, a nie w miesiącu zakupu (zamówienie z 30.11 opłacone 1.12 jest w grudniu). XLSX ma arkusz
+  „Podsumowanie” i arkusz na każdy miesiąc; CSV — te same części jedna pod drugą.
+  - Każdy miesiąc: zamówienia opłacone (data wpłaty, data zakupu, numer, klient, przychód netto, wpłata, sposób
+    płatności, uwagi: wpłata inna niż kwota zamówienia, kilka wpłat, jeden przelew za kilka zamówień), zwroty dla
+    klientów, a poza sumą do sprawdzenia: wpływy bez zamówienia i zamówienia z tego miesiąca bez wpłaty na wyciągu.
+  - **Zwroty** domyślnie osobno (nie zmieniają przychodu); opcja „pomniejszają przychód miesiąca, w którym wyszły
+    z konta” — do ustalenia z księgową, wybór się zapamiętuje.
+  - Wpłata do zamówienia: po numerze z tytułu przelewu, tylko z kontekstem („zamówienie”, „nr”, „numer”) — data
+    w tytule ani numer transakcji BLIK nie łapią się na numer zamówienia. Przelew bez numeru: po imieniu i nazwisku
+    nadawcy i kwocie, tylko gdy pasuje dokładnie jedno nieopłacone zamówienie.
+  - Zwrot: wypłata z numerem zamówienia i słowem „zamówienie” albo „zwrot” w tytule (faktura „FV nr 15/2026” nie jest
+    zwrotem zamówienia 15) albo wypłata do klienta zamówienia — w obu razach nie większa niż zamówienie.
+  - Liczy się też zamówienie, które w sklepie dalej czeka na wpłatę (galeria: „czeka na wpłatę”, sklep: wstrzymane),
+    gdy przelew za nie jest na wyciągu — z uwagą „potwierdź wpłatę”; zamówienie zwrócone w sklepie też (wpłata była,
+    zwrot wyszedł później). Zamówienia z galerii pobierane miesiąc po miesiącu, więc wyciąg z całego roku nie gubi
+    najstarszych (FotoWybór oddaje do 500 na zapytanie). CSV bez znaku ucieczki: tytuł przelewu z `\"` nie wychodzi
+    z pola. Dwa identyczne przelewy w jednym pliku liczą się dwa razy (powtórzą się tylko z innego pliku).
+  - Wyciąg jest sprawdzany saldem (saldo otwarcia + operacje = saldo zamknięcia) — urwany albo uszkodzony plik zostaje
+    odrzucony z komunikatem. Polskie litery z ING (kodowanie CP852), Windows-1250 i UTF-8. Plik nie jest zapisywany
+    na serwerze; limit 5 MB na plik, do 12 plików naraz.
+- **Zamówienie z galerii zastąpione nowym**: zamówienie czeka na wpłatę, a klient (ten sam e-mail) po jego złożeniu
+  zapłacił za inne — zwykle złożył je od nowa, np. osobno na każde dziecko. Na liście pod „Czeka na wpłatę” stoi
+  „Prawdopodobnie zastąpione przez #146 (opłacone 14.12): ten sam e-mail i sesja. Nie przypominaj o wpłacie — do
+  usunięcia.”, a nad listą jeden komunikat ze wszystkimi takimi zamówieniami (link do każdego). Inna sesja (rodzeństwo
+  w innej grupie) — łagodniejszy znaczek „sprawdź, zanim przypomnisz”. Nic nie znika samo: usuwasz przez „Usuń
+  zaznaczone”.
+
 ## [2.23.1] — 2026-12-15 — „Kwitek” nad FotoDostępem
 
 ### Changed

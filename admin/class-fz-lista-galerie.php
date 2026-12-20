@@ -25,17 +25,19 @@ class FotoZlecenia_Lista_Galerie {
      * @return array{osobne: list<array>, w_woo: array<string, array>, wszystkie: list<array>, blad: string}
      */
     public static function dla_listy( array $f ) {
-        $pusto = array( 'osobne' => array(), 'w_woo' => array(), 'wszystkie' => array(), 'blad' => '' );
+        $pusto = array( 'osobne' => array(), 'w_woo' => array(), 'wszystkie' => array(), 'zastapione' => array(), 'blad' => '' );
         $lista = FotoZlecenia_Galerie::zamowienia( array( 'limit' => self::LIMIT, 'od' => self::gmt( $f['date_from'], '00:00:00' ), 'do' => self::gmt( $f['date_to'], '23:59:59' ) ) );
         if ( is_wp_error( $lista ) ) {
             return array( 'blad' => 'fotozlecenia_bez_fotowyboru' === $lista->get_error_code() ? '' : $lista->get_error_message() ) + $pusto;
         }
-        $statusy = FotoZlecenia_Realizacja::statusy( array_column( $lista, 'id' ) ); // 2.13.0: jedno zapytanie na listę.
+        $statusy    = FotoZlecenia_Realizacja::statusy( array_column( $lista, 'id' ) ); // 2.13.0: jedno zapytanie na listę.
+        $zastapione = FotoZlecenia_Zastapione::wykryj( $lista ); // 2.24.0: czeka na wpłatę, a klient zapłacił już za inne.
         foreach ( $lista as $i => $z ) {
             $lista[ $i ]['realizacja'] = $statusy[ (int) $z['id'] ] ?? FotoZlecenia_Realizacja::domyslny( $z ); // 2.13.1: same JPG po wydaniu = Zrealizowane.
+            $lista[ $i ]['zastapione'] = $zastapione[ (int) $z['id'] ] ?? null;
         }
         $r = FotoZlecenia_Lista::rozdziel( $lista, $f );
-        return array( 'wszystkie' => $lista, 'blad' => count( $lista ) >= self::LIMIT ? 'Pokazano ' . self::LIMIT . ' najnowszych zamówień z galerii — zawęź daty, żeby zobaczyć starsze.' : '' ) + $r;
+        return array( 'wszystkie' => $lista, 'zastapione' => FotoZlecenia_Zastapione::do_komunikatu( $lista, $zastapione ), 'blad' => count( $lista ) >= self::LIMIT ? 'Pokazano ' . self::LIMIT . ' najnowszych zamówień z galerii — zawęź daty, żeby zobaczyć starsze.' : '' ) + $r;
     }
 
     /** Data z filtra (czas lokalny strony) → GMT jak w bazie FotoWyboru; zła data = bez granicy. */
@@ -156,7 +158,7 @@ class FotoZlecenia_Lista_Galerie {
         if ( 'pending' !== $z['status'] ) {
             return esc_html__( 'Anulowane', 'fotozlecenia' );
         }
-        $html  = '<span style="color:#b32d2e" data-fz-stan-galerii="pending">Czeka na wpłatę</span>';
+        $html  = '<span style="color:#b32d2e" data-fz-stan-galerii="pending">Czeka na wpłatę</span>' . FotoZlecenia_Zastapione_Panel::znaczek( $z ); // 2.24.0
         $html .= '' === $propozycja ? '' : '<br><strong data-fz-propozycja="' . esc_attr( $propozycja ) . '">Wpłata z wyciągu: ' . esc_html( mysql2date( 'd.m.Y', $propozycja ) ) . '</strong>';
         $html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:4px"><input type="hidden" name="action" value="fotozlecenia_galerie_potwierdz"><input type="hidden" name="zamowienie" value="' . (int) $z['id'] . '">';
         $html .= wp_nonce_field( 'fotozlecenia_galerie_potwierdz_' . (int) $z['id'], '_wpnonce', true, false );

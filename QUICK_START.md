@@ -32,9 +32,9 @@
    - Aktywuj wtyczkę
 
 4. **Użycie:**
-   - Menu: PhotoJob → Raport księgowy
-   - Wybierz daty
-   - Kliknij "Pobierz raport"
+   - Menu: FotoPanel → Kwitek → zakładka „Raport księgowy”
+   - Wgraj wyciąg MT940 (.sta) z jednego albo kilku miesięcy
+   - Kliknij „Pobierz zestawienie”
 
 ---
 
@@ -86,10 +86,11 @@ unzip -l releases/photojob-organizer-X.Y.Z.zip
 | Plik | Rola |
 |------|------|
 | `photojob-organizer.php` | Główny plik wtyczki, inicjalizacja |
-| `admin/class-accounting-report-page.php` | Strona raportu + obsługa eksportu |
+| `admin/class-accounting-report-page.php` | Ekran „Raport księgowy” (karta zestawienia z wyciągu) |
+| `admin/class-fz-raport-miesieczny-strona.php` | Formularz zestawienia z wyciągu MT940 i pobranie pliku |
 | `admin/class-admin-menu.php` | Menu administracyjne |
-| `includes/class-accounting-table-generator.php` | Generowanie danych tabeli |
-| `includes/class-excel-exporter.php` | Eksport do Excel/CSV |
+| `includes/class-accounting-table-generator.php` | Zamówienia sklepu do zestawienia i aplikacji |
+| `includes/class-fz-raport-miesieczny-eksport.php` | Eksport zestawienia do XLSX/CSV |
 
 ---
 

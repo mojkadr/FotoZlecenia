@@ -131,9 +131,14 @@ const sprawdzenie = (bez, batch = '') => {
   const uklad = await page.evaluate(() => {
     const el = (id) => document.getElementById(id);
     const wiersz = el('pjo-pack-bar').querySelector('.fz-pasek').getBoundingClientRect();
-    return { odPrawej: Math.round(wiersz.right - el('pjo-usun').getBoundingClientRect().right), wynik: getComputedStyle(el('pjo-pack-result')).display };
+    const usun = el('pjo-usun').getBoundingClientRect();
+    const anuluj = el('pjo-anuluj').getBoundingClientRect();
+    const odstepPaska = parseFloat(getComputedStyle(el('pjo-pack-bar').querySelector('.fz-pasek')).columnGap);
+    return { odPrawej: Math.round(wiersz.right - usun.right), wynik: getComputedStyle(el('pjo-pack-result')).display, anulujPrzedUsun: Math.round(usun.left - anuluj.right), odstepPaska, anulujWLinii: Math.round(Math.abs(usun.top - anuluj.top)) };
   });
   check('układ: „Usuń zaznaczone” dosunięte do prawej krawędzi paska, z dala od druku; pusty wynik nie zajmuje miejsca', uklad.odPrawej >= 0 && uklad.odPrawej <= 2 && uklad.wynik === 'none', JSON.stringify(uklad));
+  // Sąsiedzi w pasku: między nimi tylko odstęp kolumn paska (CSS), nic więcej — w tej samej linii.
+  check('układ 2.25.0: „Anuluj zaznaczone” tuż przed „Usuń zaznaczone”, w tej samej linii', Math.abs(uklad.anulujPrzedUsun - uklad.odstepPaska) <= 1 && uklad.anulujWLinii <= 2, JSON.stringify(uklad));
 
   console.log('-- okno wiadomości: po prawej stronie rozwiniętego wiersza, szablony (2.22.0) --');
   check('skrypty strony wczytały się bez błędu — treść szablonu ze znacznikami nie rozbija skryptu', bledyJs.length === 0, bledyJs.join(' | '));

@@ -111,11 +111,17 @@ class FotoZlecenia_Plugin {
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-zamowienie-reczne.php'; // 2.15.0: rodzaje zamówień spoza sklepu (raport pomija prywatne)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-wydanie.php'; // 2.21.0: trwały ślad nadania dostępu (znaczek z datą maila)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-accounting-table-generator.php';
-        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-excel-exporter.php';
+        // 2.24.0: raport miesięczny według daty wpłaty z wyciągu MT940.
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-wyciag-mt940.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-wplaty-dopasowanie.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-raport-miesieczny.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-raport-miesieczny-arkusz.php'; // 2.25.0: układ księgowej (class-fz-xlsx.php dopiero przy pobieraniu)
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-raport-miesieczny-eksport.php';
 
         // Zamówienia z galerii FotoWyboru (2.1.0) — kontrakt FotoWyboru, kopia połączeniem FotoPanelu z NAS-em.
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-czesci.php'; // 2.20.0: zamówienie z kilku sesji = części z jednym numerem
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-galerie.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-zastapione.php'; // 2.24.0: nieopłacone zastąpione opłaconym (ten sam e-mail)
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-galerie-druk.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-druk-sprawdzenie.php'; // 2.16.0: sprawdzenie przed budowaniem paczki druku
 
@@ -153,6 +159,7 @@ class FotoZlecenia_Plugin {
         if ( is_admin() ) {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-admin-menu.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-accounting-report-page.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-raport-miesieczny-strona.php'; // 2.24.0: karta raportu miesięcznego
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-settings.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-ustawienia-sciezki.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-strona.php'; // 2.15.0: wspólne stronicowanie listy
@@ -165,7 +172,9 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-pjo-orders-dashboard.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-galerie-page.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-lista-galerie.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-zastapione-panel.php'; // 2.24.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-usuwanie.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-anulowanie.php'; // 2.25.0: „Anuluj zaznaczone”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-duble-panel.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-wiadomosci-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-szablony-panel.php'; // 2.22.0: zakładka „Szablony wiadomości”
@@ -261,6 +270,7 @@ class FotoZlecenia_Plugin {
         if ( is_admin() ) {
             FotoZlecenia_Admin_Menu::get_instance();
             FotoZlecenia_Accounting_Report_Page::get_instance();
+            FotoZlecenia_Raport_Miesieczny_Strona::boot();
             FotoZlecenia_Settings::get_instance();
             FotoZlecenia_Orders_Dashboard::get_instance();
             FotoZlecenia_Zamowienie_Reczne_Panel::boot();
@@ -269,6 +279,7 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Galerie_Page::get_instance();
             FotoZlecenia_Miniatury::boot();
             FotoZlecenia_Usuwanie::boot();
+            FotoZlecenia_Anulowanie::boot();
             FotoZlecenia_Duble_Panel::boot();
             FotoZlecenia_Wiadomosci_Panel::boot();
             FotoZlecenia_Dokumenty_Panel::boot();

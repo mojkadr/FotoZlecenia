@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class FotoZlecenia_Lista_Strona {
 
+    const NA_FRAZE = 50;
+
     /**
      * Wiersze jednej strony.
      *
@@ -26,6 +28,9 @@ class FotoZlecenia_Lista_Strona {
         if ( ! function_exists( 'wc_get_orders' ) ) {
             // 2.14.2: strona bez WooCommerce — same zamówienia z galerii i archiwum.
             return array( 'orders' => array(), 'osobne' => array_slice( $osobne, $start, $n ), 'razem' => count( $osobne ) );
+        }
+        if ( count( FotoZlecenia_Lista::frazy( $f['search'] ) ) > 1 ) {
+            return self::kilka_fraz( $f, $osobne, $start, $n );
         }
         $ts   = array_map( function ( $z ) {
             return FotoZlecenia_Lista::ts( $z['utworzone'] );
@@ -42,6 +47,35 @@ class FotoZlecenia_Lista_Strona {
             'orders' => array_slice( $orders, 0, $ile['woo'] ),
             'osobne' => array_slice( $osobne, $od['osobne'], $ile['osobne'] ),
             'razem'  => ( is_object( $page ) ? (int) $page->total : 0 ) + count( $osobne ),
+        );
+    }
+
+    /**
+     * 2.25.0: „103, 104” — wyszukiwarka sklepu nie zna „albo”, więc sklep dostaje pytanie o każdą frazę osobno
+     * (najwyżej NA_FRAZE zamówień na frazę), a strona składa się z jednej listy po dacie. Kilka fraz to kilka zamówień,
+     * nie tysiące — stąd bez szukania połówkowego ze zwykłej ścieżki.
+     */
+    private static function kilka_fraz( array $f, array $osobne, $start, $n ) {
+        $args   = self::zapytanie( array( 'search' => '' ) + $f );
+        $orders = array();
+        foreach ( FotoZlecenia_Lista::frazy( $f['search'] ) as $fraza ) {
+            foreach ( (array) wc_get_orders( array( 's' => $fraza, 'limit' => self::NA_FRAZE ) + $args ) as $o ) {
+                $orders[ $o->get_id() ] = $o;
+            }
+        }
+        $wiersze = array();
+        foreach ( $orders as $o ) {
+            $wiersze[] = array( self::ts_zamowienia( $o ), 'woo', $o );
+        }
+        foreach ( $osobne as $z ) {
+            $wiersze[] = array( FotoZlecenia_Lista::ts( $z['utworzone'] ), 'osobne', $z );
+        }
+        usort( $wiersze, static fn ( array $a, array $b ): int => $b[0] <=> $a[0] );
+        $strona = array_slice( $wiersze, $start, $n );
+        return array(
+            'orders' => array_column( array_filter( $strona, static fn ( array $w ): bool => 'woo' === $w[1] ), 2 ),
+            'osobne' => array_column( array_filter( $strona, static fn ( array $w ): bool => 'osobne' === $w[1] ), 2 ),
+            'razem'  => count( $wiersze ),
         );
     }
 

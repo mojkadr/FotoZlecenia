@@ -1,11 +1,11 @@
 <?php
 /**
  * Pasek „Zaznaczone” nad listą zamówień (2.21.1, wydzielony z kokpitu): ile zaznaczono, druk — nowy folder albo
- * dopisanie do istniejącego — grupa pakowania i usuwanie.
+ * dopisanie do istniejącego — grupa pakowania, anulowanie (2.25.0) i usuwanie.
  * Wyróżniony przycisk idzie za wyborem: bez folderu na liście „Zbuduj NOWY folder druku”, po wybraniu folderu
  * „Dodaj do <numer>”. Do 2.21.0 wyróżniony był zawsze „Zbuduj NOWY”, także w trakcie dopisywania do istniejącego.
  *
- * Kliknięcia: druk — FotoZlecenia_Druk_Sprawdzenie_Panel::skrypt(); licznik, grupa pakowania i usuwanie — skrypt
+ * Kliknięcia: druk — FotoZlecenia_Druk_Sprawdzenie_Panel::skrypt(); licznik, grupa pakowania, anulowanie i usuwanie — skrypt
  * kokpitu (FotoZlecenia_Orders_Dashboard). Identyfikatory przycisków są wspólne z tymi skryptami.
  *
  * @package FotoZlecenia
@@ -52,6 +52,7 @@ class FotoZlecenia_Pasek_Zaznaczonych {
                     <button type="button" class="button" id="pjo-pack-append" data-fz-tekst="+ <?php echo esc_attr( __( 'Dodaj', 'fotozlecenia' ) ); ?>" data-fz-tekst-do="+ <?php echo esc_attr( __( 'Dodaj do %s', 'fotozlecenia' ) ); ?>">+ <?php esc_html_e( 'Dodaj', 'fotozlecenia' ); ?></button>
                 </div>
                 <button type="button" class="button" id="pjo-pack-link">📦 <?php esc_html_e( 'Połącz w grupę pakowania', 'fotozlecenia' ); ?></button>
+                <button type="button" class="button fz-pasek-anuluj" id="pjo-anuluj" data-fz-anuluj>⊘ <?php esc_html_e( 'Anuluj zaznaczone', 'fotozlecenia' ); ?></button>
                 <button type="button" class="button button-link-delete fz-pasek-usun" id="pjo-usun" data-fz-usun>🗑 <?php esc_html_e( 'Usuń zaznaczone', 'fotozlecenia' ); ?></button>
                 <span id="pjo-pack-result"></span>
             </div>
@@ -71,7 +72,7 @@ class FotoZlecenia_Pasek_Zaznaczonych {
         .fz-pasek-istniejacy { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; color:#50575e; }
         .fz-pasek-istniejacy select { max-width:260px; }
         .fz-pasek-druk[data-fz-pasek-cel="istniejacy"] select { border-color:#2271b1; box-shadow:0 0 0 1px #2271b1; }
-        .fz-pasek .fz-pasek-usun { margin-left:auto; }
+        .fz-pasek .fz-pasek-anuluj { margin-left:auto; } /* 2.25.0: „Anuluj” i „Usuń” razem przy prawej krawędzi. */
         .wp-core-ui .fz-pasek .button.fz-pasek-usun { color:#b32d2e; border-color:#b32d2e; background:#fff; }
         .wp-core-ui .fz-pasek .button.fz-pasek-usun:hover { background:#fcf0f1; }
         #pjo-pack-result { flex-basis:100%; font-size:12px; }

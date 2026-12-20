@@ -91,23 +91,19 @@ PhotoJob Organizer to narzędzie stworzone specjalnie dla fotografów prowadząc
 
 ## Funkcje
 
-### Raport księgowy
+### Raport księgowy — zestawienie transakcji z wyciągu
 
-Generuj profesjonalne zestawienia transakcji zawierające:
-- **Data zakupu** - data złożenia zamówienia
-- **Nr zam.** - numer zamówienia w systemie
-- **Status** - aktualny status zamówienia (Zrealizowane, W trakcie realizacji, itp.)
-- **Klient** - imię i nazwisko klienta
-- **Przychód netto [zł]** - wartość zamówienia bez podatku VAT
-- **Sposób płatności** - metoda płatności użyta w zamówieniu
+FotoPanel → Kwitek → zakładka „Raport księgowy”. Wgrywasz wyciąg z banku w formacie MT940 (plik `.sta`, jeden albo
+kilka miesięcy) i dostajesz zestawienie w układzie, którego oczekuje księgowa:
+- arkusz na każdy miesiąc (według daty wpłaty z wyciągu), gotowy do druku na A4 poziomo — suma strony, przeniesienie,
+  razem, miejsce na podpis;
+- kolumny: Data zakupu | Nr zam. | Status | Klient | Przychód netto [zł] | Sposób płatności | Data płatności | Uwagi;
+- źródła: sklep WooCommerce, zamówienia z galerii FotoWyboru, opłacone zamówienia starego sklepu z archiwum;
+- zwroty opisane w uwagach same; przelewy własne, wewnętrzne i wydatki spoza sklepu pominięte;
+- arkusz „Kontrola (nie drukuj)”: zamówienia do potwierdzenia w sklepie i wpływy, których nie udało się przypisać.
 
-### Eksport do Excel/CSV
-
-- Eksport do formatu XLSX (Excel)
-- Eksport do formatu CSV
-- Automatyczne formatowanie zgodne z wzorem księgowym
-- Dodawanie informacji o firmie (nazwa, adres, NIP)
-- Podsumowanie z sumą przychodów i liczbą zamówień
+Format XLSX albo CSV (miesiące jeden pod drugim). Pliku wyciągu wtyczka nie zapisuje. Stary formularz „zakres dat →
+zamówienia według daty zakupu” usunięty w 2.25.1 — szczegóły w CHANGELOG.
 
 ## Wymagania
 
@@ -120,68 +116,7 @@ Generuj profesjonalne zestawienia transakcji zawierające:
 1. Pobierz pliki wtyczki
 2. Przenieś folder `PhotoJob-Organizer` do katalogu `/wp-content/plugins/`
 3. Aktywuj wtyczkę w panelu administracyjnym WordPress w menu "Wtyczki"
-4. Przejdź do menu "PhotoJob" → "Raport księgowy"
-
-## Użycie
-
-### Generowanie raportu księgowego
-
-1. W panelu administracyjnym WordPress przejdź do **PhotoJob** → **Raport księgowy**
-2. Wybierz **datę początkową** (domyślnie: 01.12.2025)
-3. Wybierz **datę końcową** (domyślnie: dzisiejsza data)
-4. Wybierz **format eksportu** (Excel lub CSV)
-5. Kliknij **"Pobierz raport"**
-
-Plik zostanie automatycznie pobrany na Twój komputer.
-
-### Szybkie przyciski zakresu dat
-
-Na stronie raportu dostępne są szybkie przyciski do wyboru popularnych zakresów dat:
-- **Bieżący miesiąc** - od 1. do ostatniego dnia bieżącego miesiąca
-- **Poprzedni miesiąc** - cały poprzedni miesiąc
-- **Grudzień 2025** - od 01.12.2025 do 31.12.2025
-- **Ostatnie 30 dni** - ostatnie 30 dni
-
-## Format raportu
-
-Raport zawiera:
-
-### Nagłówek
-- Nazwa firmy
-- Adres
-- NIP
-- Miesiąc raportu
-
-### Tabela transakcji
-Kolumny: Data zakupu | Nr zam. | Status | Klient | Przychód netto [zł] | Sposób płatności
-
-### Podsumowanie
-- Liczba zamówień
-- Suma przychodu netto
-- Zakres dat
-
-## Statusy zamówień
-
-Domyślnie raport zawiera zamówienia o statusach:
-- **Zrealizowane** (completed)
-- **W trakcie realizacji** (processing)
-
-Inne statusy (anulowane, zwrócone, itp.) nie są uwzględniane w raporcie.
-
-## Metody płatności
-
-Wtyczka automatycznie rozpoznaje popularne metody płatności:
-- Przelew bankowy → "przelew"
-- Gotówka przy odbiorze → "gotówka przy odbiorze"
-- PayPal → "PayPal"
-- Stripe → "karta kredytowa"
-
-## Obliczanie przychodu netto
-
-Przychód netto jest obliczany jako:
-```
-Przychód netto = Suma zamówienia - VAT
-```
+4. Raport księgowy: FotoPanel → Kwitek → zakładka „Raport księgowy”
 
 ## Struktura plików
 
@@ -189,15 +124,12 @@ Przychód netto = Suma zamówienia - VAT
 PhotoJob-Organizer/
 ├── photojob-organizer.php          # Główny plik wtyczki
 ├── includes/
-│   ├── class-accounting-table-generator.php  # Generator tabeli księgowej
-│   └── class-excel-exporter.php              # Eksporter do Excel/CSV
+│   └── class-accounting-table-generator.php  # Zamówienia sklepu do zestawienia i aplikacji
 ├── admin/
 │   ├── class-admin-menu.php                  # Menu administracyjne
 │   ├── class-accounting-report-page.php      # Strona raportu
-│   ├── css/
-│   │   └── admin-styles.css                  # Style administracyjne
-│   └── js/
-│       └── admin-scripts.js                  # Skrypty JavaScript
+│   └── css/
+│       └── admin-styles.css                  # Style administracyjne
 ├── dcs/
 │   └── zestawienie-ksiegowosc/              # Przykładowe zestawienia
 └── README.md                                 # Ten plik
@@ -321,6 +253,30 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     #   WordPressie (Playground CLI, PHP 8.1, bez Woo i bez danych klienta), Edge i Firefox:
     bash tests/e2e/kwitek-menu.sh                                     # paczka z VERSION (python build-zip.py)
     bash tests/e2e/kwitek-menu.sh releases/fotozlecenia-2.22.1.zip    # kontrola negatywna: stara paczka MUSI paść (2.23.0 też: Kwitek na końcu)
+    # 2.24.0 — raport miesięczny według wpłat: ten sam kokpit puszcza najpierw tests/e2e/raport-miesieczny.e2e.js
+    #   (zmyślony wyciąg MT940 w CP852: dwa pliki naraz → CSV bez powtórek, wybór zwrotów zapamiętany, XLSX, odmowa
+    #   urwanego wyciągu i PDF-a komunikatem nad kartą). Kontrola negatywna: paczka 2.23.1 pada na raporcie (bez karty).
+    #   Etap `stan` w kokpicie — z tools/sesje-wdrozenie-fz2240.sh.
+    #   Zamówienie zastąpione nowym: test listy (lista-strona.php → lista-szerokosc.e2e.js) ma wiersz ze znaczkiem;
+    #   kontrola negatywna (na kopii repo): bez `FotoZlecenia_Zastapione_Panel::znaczek( $z )` w stan_html() pada 1 sprawdzenie.
+    #   Po ślepym review (Codex): 9 kontroli z opisem „2.24.0 review” — CSV bez znaku ucieczki, limit zwrotu, faktura
+    #   „FV nr …” to nie zwrot, krotność w jednym pliku, zamówienia czekające na wpłatę, galerie miesiącami.
+    #   Wdrożenie: tools/sesje-wdrozenie-fz2240.sh <domena> kopia | wgraj | stan | sprzataj
+    # 2.25.0 — zestawienie w układzie księgowej (raport-miesieczny.e2e.js: arkusz na miesiąc + kontrolny) i „Anuluj
+    #   zaznaczone”: ten sam kokpit puszcza tests/e2e/anulowanie.e2e.js z FotoWyborem 0.3.2 i atrapą kasy „fc”
+    #   (tests/e2e/atrapa-kasy — wtyczka montowana tylko w tym WordPressie, do paczki nie trafia; zmyślone zamówienia
+    #   901 w dwóch częściach, 902 — kasa odmawia, 903 — opłacone później tym samym e-mailem). Sprawdza: komunikat
+    #   o zastąpionych z linkiem „901, 903”, podrobiony nonce nic nie anuluje, „Usuń” pyta i odmowa = nic, „Anuluj” →
+    #   obie części 901 anulowane, 902 z powodem odmowy kasy, 903 opłacone bez pytania kasy; stan z bazy; w chwili
+    #   anulowania w kasie filtr WooCommerce mówi „nie wysyłaj klientowi maila o anulowaniu” (kontrola: paczka bez
+    #   add_filter( self::MAIL_KLIENTA … ) pada na tym jednym sprawdzeniu, w obu przeglądarkach).
+    #   lokalnie.e2e.js: „Anuluj” tuż przed „Usuń” (odstęp = odstęp kolumn paska); kontrola: margin-left:auto na „Usuń” pada.
+    #   Prawdziwy Fluent Cart i WooCommerce na foto. (po wdrożeniu tools/sesje-wdrozenie-fz2250.sh):
+    bash ~/anulowanie-e2e.sh przygotuj | dane | stan | sprzataj      # tests/staging/anulowanie-e2e.sh + anulowanie-staging.php
+    tests\staging\e2e-zlecenia.ps1 anulowanie-staging <ciasteczka> <anulowanie-dane.json> <zrzuty> [edge|firefox]   # przez bramkę stagingu
+    # 2.25.1 — bez starego formularza raportu: kwitek-menu.e2e.js sprawdza, że zakładka „Raport księgowy” ma tylko kartę
+    #   zestawienia z wyciągu (bez pól dat, bez akcji fotozlecenia_export_accounting, bez admin-scripts.js).
+    bash tests/e2e/kwitek-menu.sh releases/fotozlecenia-2.25.0.zip    # kontrola negatywna: paczka ze starym formularzem MUSI paść
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

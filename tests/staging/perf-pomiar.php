@@ -72,9 +72,6 @@ $mierz( 'Lista: 2 lata, szukaj „Nowak”, zimne', $lista( array( 'date_from' =
 $mierz( 'Duble: wykrywanie od zera', static function (): void {
 	echo serialize( FotoZlecenia_Duplicates::get_clusters( true ) );
 } );
-$mierz( 'Raport księgowy: 12 miesięcy', static function () use ( $teraz ): void {
-	echo serialize( FotoZlecenia_Accounting_Table_Generator::get_instance()->generate_table_data( gmdate( 'Y-m-d', $teraz - 365 * DAY_IN_SECONDS ), gmdate( 'Y-m-d', $teraz ) ) );
-} );
 foreach ( array( 'seasons' => 'sezony', 'facilities' => 'placówki' ) as $tab => $opis ) {
 	$mierz( "Ustawienia: zakładka {$opis}, zimne (bez cache inspektora)", static function () use ( $tab ): void {
 		$_GET = array( 'page' => 'fotozlecenia-settings', 'tab' => $tab );
