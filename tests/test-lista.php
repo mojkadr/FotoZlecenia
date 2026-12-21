@@ -32,6 +32,14 @@ t_assert( 'error: filtr „chce FV” → bez zamówień z galerii (nie mają FV
 t_assert( '2.25.0 szukaj kilku naraz: frazy po przecinku albo średniku, bez „#”, zbędnych spacji i powtórek; spacja nie dzieli frazy', array( FotoZlecenia_Lista::frazy( ' #103, 104 ;; Jan  Nowak ,104' ), FotoZlecenia_Lista::frazy( 'Jan Nowak' ) ), array( array( '103', '104', 'jan nowak' ), array( 'jan nowak' ) ) );
 t_assert( '2.25.0 szukaj „11, janek” → oba zamówienia (każde pasuje do jednej frazy)', array_column( FotoZlecenia_Lista::rozdziel( $galerie, array( 'search' => '11, janek' ) )['osobne'], 'id' ), array( 2, 3 ) );
 t_assert( 'error: same przecinki i spacje = brak frazy (lista bez filtra); fraza, której nie ma → nic', array( FotoZlecenia_Lista::frazy( ' , ; ' ), array_column( FotoZlecenia_Lista::rozdziel( $galerie, array( 'search' => ' , ' ) )['osobne'], 'id' ), FotoZlecenia_Lista::rozdziel( $galerie, array( 'search' => '999, Kowalska' ) )['osobne'] ), array( array(), array( 2, 3 ), array() ) );
+$fz_kup = array( 'kupujacy' => 'Anna Nowak-Wiśniewska', 'email' => 'Mama.Zosi@example.com' ) + $gal( 4, 'fc', '103', 'paid', '2026-12-02 10:00:00', 'Ola K, Ada K' );
+$fz_szukaj = static fn ( string $s ): array => array_column( FotoZlecenia_Lista::rozdziel( array( $fz_kup, $galerie[2] ), array( 'search' => $s ) )['osobne'], 'id' );
+t_assert( '2.25.2 szukaj zamówień z galerii po kupującym i e-mailu z kasy (w „Klient” są dzieci) — nazwisko, fragment adresu, wielkie litery, „Ś”, kilka fraz naraz', array( $fz_szukaj( 'wiśniewska' ), $fz_szukaj( 'NOWAK' ), $fz_szukaj( 'mama.zosi' ), $fz_szukaj( 'ŚNIEWSKA' ), $fz_szukaj( 'nowak, janek' ) ), array( array( 4 ), array( 4 ), array( 4 ), array( 4 ), array( 4, 3 ) ) );
+$fz_ostrzezenia = array();
+set_error_handler( static function ( int $nr, string $tekst ) use ( &$fz_ostrzezenia ): bool { $fz_ostrzezenia[] = $tekst; return true; } );
+$fz_stare = array( $fz_szukaj( 'janek' ), $fz_szukaj( 'P3' ), $fz_szukaj( 'kowalska@example.com' ) );
+restore_error_handler();
+t_assert( 'error: zamówienie bez kupującego i e-maila (starszy FotoWybór) dalej szukane po numerze i dziecku, bez ostrzeżeń; obcy adres nie pasuje', array( $fz_stare, $fz_ostrzezenia ), array( array( array( 3 ), array( 3 ), array() ), array() ) );
 t_assert( 'filtr nie wyrzuca oznaczenia wiersza sklepu (sklep filtruje swoje wiersze sam)', isset( FotoZlecenia_Lista::rozdziel( $galerie, array( 'wants_invoice' => '1', 'search' => 'nic' ) )['w_woo'][ (string) 2348 ] ), true );
 
 /* --- zakres dat filtra (znaczniki czasu w strefie strony) */

@@ -478,6 +478,10 @@ $cases = array(
 	array( 'admin/class-fz-anulowanie.php', "if ( 'cancelled' === \$status || in_array( \$status, self::WOO_BEZ_WPLATY, true ) ) {", "if ( 'cancelled' === \$status || true ) {", 'Anulowanie 2.25.0: opłacone zamówienie sklepu anulowane (pieniądze wpłacone, zamówienie odcięte)' ),
 	array( 'admin/class-fz-anulowanie.php', "if ( 'cancelled' === \$status || in_array(", "if ( in_array(", 'Anulowanie 2.25.0: drugie „Anuluj” już anulowanego zamówienia sklepu kończy się błędem' ),
 	array( 'admin/class-fz-anulowanie.php', "            \$czesci[] = 'Zostają na liście ze statusem „Anulowane”.';\n", '', 'Anulowanie 2.25.0: komunikat nie mówi, że anulowane zostają na liście (fotograf szuka, gdzie zniknęły)' ),
+	// 2.25.2 — wyszukiwarka zamówień z galerii po kupującym i e-mailu.
+	array( 'includes/class-fz-lista.php', "array( \$z['numer'], \$z['klient'], \$z['sesja'], \$z['kupujacy'] ?? '', \$z['email'] ?? '' )", "array( \$z['numer'], \$z['klient'], \$z['sesja'] )", 'Lista 2.25.2: nazwisko i e-mail rodzica nie znajdują nowych zamówień z galerii (zgłoszenie z 21.12)' ),
+	array( 'includes/class-fz-lista.php', "\$z['kupujacy'] ?? '', \$z['email'] ?? ''", "\$z['kupujacy'], \$z['email']", 'Lista 2.25.2: zamówienie ze starszego FotoWyboru (bez kupującego) sypie ostrzeżeniami przy szukaniu' ),
+	array( 'includes/class-fz-lista.php', "\$z['kupujacy'] ?? '', \$z['email'] ?? ''", "\$z['kupujacy'] ?? ''", 'Lista 2.25.2: szukanie po adresie e-mail nie znajduje zamówienia z galerii' ),
 	array( 'admin/class-fz-pasek-zaznaczonych.php', ' data-fz-anuluj>', '>', 'Anulowanie 2.25.0: przycisk „Anuluj zaznaczone” bez znacznika, po którym szukają go skrypty' ),
 	array( 'includes/fotozlecenia-start.php', "            FotoZlecenia_Anulowanie::boot();\n", '', 'Anulowanie 2.25.0: akcja AJAX niewpięta — przycisk kończy się „0” z admin-ajax' ),
 	array( 'admin/class-fz-anulowanie.php', "        add_filter( self::MAIL_KLIENTA, '__return_false' );\n", '', 'Anulowanie 2.25.0: klient dostaje mail WooCommerce o anulowaniu, gdy sklep włączy ten mail' ),

@@ -1,5 +1,16 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.25.2] — 2026-12-21 — wyszukiwarka znajduje zamówienia z galerii po nazwisku i e-mailu rodzica
+
+### Fixed
+- **„Szukaj” na liście „Zamówienia” nie znajdował nowych zamówień z galerii po nazwisku ani adresie e-mail
+  kupującego** (zgłoszenie z 21.12). Zamówienia z galerii były przeszukiwane tylko po numerze, dzieciach z kolumny
+  „Klient” i sesji. Kupujący („kupujący: …” pod dziećmi) i e-mail z kolumny „Email / Tel” wchodziły na ekran, ale nie
+  do wyszukiwania. Stare zamówienia (archiwum) mają rodzica w „Klient” i e-mail w wyszukiwaniu, więc nazwisko
+  znajdowało tylko je. Teraz wyszukiwanie obejmuje kupującego i e-mail z kasy (API zleceń 9 i 5), także przy kilku
+  frazach naraz („Nowak, 104”). Zamówienie ze starszego FotoWyboru, bez tych pól, szuka się jak dawniej.
+  Testy w `tests/test-lista.php`, 3 kontrole „2.25.2” w `tests/negative-controls.php`.
+
 ## [2.25.1] — 2026-12-20 — bez starego formularza raportu księgowego
 
 ### Removed

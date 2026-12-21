@@ -128,7 +128,11 @@ class FotoZlecenia_Lista {
         return array( 'linie' => array_merge( (array) $pierwsza['linie'], (array) $druga['linie'] ), 'sesja' => $pierwsza['sesja'] . ' + ' . $druga['sesja'], 'kwota' => (int) $pierwsza['kwota'] + (int) $druga['kwota'] ) + $pierwsza;
     }
 
-    /** Czy zamówienie z galerii przechodzi filtry listy: status sklepu, „chce FV” (galerie nie mają FV), szukaj. */
+    /**
+     * Czy zamówienie z galerii przechodzi filtry listy: status sklepu, „chce FV” (galerie nie mają FV), szukaj.
+     * 2.25.2: szukaj także po kupującym i e-mailu z kasy (API zleceń 9 i 5) — w „Klient” są dzieci, a fotograf szuka
+     * po nazwisku i adresie rodzica. Starszy FotoWybór tych pól nie daje: wtedy jak dawniej.
+     */
     public static function pasuje( array $z, array $f ) {
         if ( '1' === (string) ( $f['wants_invoice'] ?? '' ) ) {
             return false;
@@ -137,7 +141,8 @@ class FotoZlecenia_Lista {
         if ( '' !== $status && ( self::STATUS_WC[ $status ] ?? '' ) !== $z['status'] ) {
             return false;
         }
-        return self::pasuje_do_fraz( $z['numer'] . ' ' . $z['klient'] . ' ' . $z['sesja'], (string) ( $f['search'] ?? '' ) );
+        $tekst = implode( ' ', array( $z['numer'], $z['klient'], $z['sesja'], $z['kupujacy'] ?? '', $z['email'] ?? '' ) );
+        return self::pasuje_do_fraz( $tekst, (string) ( $f['search'] ?? '' ) );
     }
 
     /**
