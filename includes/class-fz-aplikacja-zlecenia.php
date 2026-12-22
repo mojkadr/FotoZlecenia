@@ -64,6 +64,7 @@ class FotoZlecenia_Aplikacja_Zlecenia {
             'sztuk'  => $sztuk,
             'pisz'   => '' !== (string) ( $z['email'] ?? '' ),
             'nowe'   => (int) $nowe,
+            'odbior' => FotoZlecenia_Realizacja::odbior( $z['odbior'] ?? null ), // 2.26.0: oddział, sposób, dzień i zdjęcie oddziału.
             'linie'  => $linie,
         );
     }

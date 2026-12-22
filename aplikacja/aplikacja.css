@@ -85,6 +85,8 @@ input.kod { font: 600 28px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .
 .toast.blad { background: var(--czerwien); color: #fff; }
 /* ---- 2.14.0: pakowanie — zdjęcia do włożenia do paczki ---- */
 .linia { margin: 14px 0 6px; font-weight: 600; font-size: 15px; }
+.odbior { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+.odbior img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; }
 .zdjecia { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .zdjecie { position: relative; min-width: 0; }
 .zdjecie-przycisk { display: block; width: 100%; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--tlo); aspect-ratio: 1; }

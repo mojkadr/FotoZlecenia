@@ -47,15 +47,15 @@ class FotoZlecenia_Galerie_Page {
         if ( null === $status || null === $zam || 'paid' !== $zam['status'] ) {
             self::zapamietaj( array( 'typ' => 'error', 'tekst' => 'Status realizacji zmienisz tylko w opłaconym zamówieniu z galerii.' ) );
         } else {
-            self::zapamietaj( self::zmien_status( $id, $zam['numer'], $status, ! empty( $_POST['powiadom'] ), FotoZlecenia_Realizacja::domyslny( $zam ) ) );
+            self::zapamietaj( self::zmien_status( $id, $zam['numer'], $status, ! empty( $_POST['powiadom'] ), FotoZlecenia_Realizacja::domyslny( $zam ), $zam['odbior'] ?? null ) );
         }
         wp_safe_redirect( wp_get_referer() ?: admin_url( 'admin.php?page=' . FotoZlecenia_Orders_Dashboard::PAGE_SLUG ) );
         exit;
     }
 
     /** @return array{typ: string, tekst: string} */
-    private static function zmien_status( $id, $numer, $status, $powiadom, $domyslny = FotoZlecenia_Realizacja::DOMYSLNY ) {
-        return FotoZlecenia_Realizacja::zmien( $id, $numer, $status, $powiadom, $domyslny, get_current_user_id() ); // 2.14.0: wspólne z aplikacją.
+    private static function zmien_status( $id, $numer, $status, $powiadom, $domyslny = FotoZlecenia_Realizacja::DOMYSLNY, $odbior = null ) {
+        return FotoZlecenia_Realizacja::zmien( $id, $numer, $status, $powiadom, $domyslny, get_current_user_id(), $odbior ); // 2.14.0: wspólne z aplikacją; 2.26.0: odbiór z sesji.
     }
 
     /** Stary adres (zakładki, zakładki przeglądarki) — schowany w menu, pokazuje wspólną listę. */

@@ -52,9 +52,33 @@ class FotoZlecenia_Realizacja {
         return $status === $domyslny ? null : $status;
     }
 
-    /** Wiadomość do klienta po zmianie na `$status` ('' = bez wiadomości: powrót do „Opłacone” albo zły status). */
-    public static function tresc( $status, $numer ) {
+    /**
+     * Wiadomość do klienta po zmianie na `$status` ('' = bez wiadomości: powrót do „Opłacone” albo zły status). 2.26.0:
+     * „Zrealizowane” w sesji z ustawionym odbiorem (FotoWybór, API zleceń 12 — `odbior.tresc`) = wiadomość, kiedy
+     * i gdzie odebrać odbitki; bez odbioru — zwykła wiadomość o realizacji.
+     */
+    public static function tresc( $status, $numer, $odbior = null ) {
+        $odbioru = 'zrealizowane' === $status && is_array( $odbior ) && is_string( $odbior['tresc'] ?? null ) ? trim( $odbior['tresc'] ) : '';
+        if ( '' !== $odbioru ) {
+            return $odbioru;
+        }
         return isset( self::TRESCI[ $status ] ) ? sprintf( self::TRESCI[ $status ], (string) $numer ) : '';
+    }
+
+    /**
+     * Odbiór zamówienia do pokazania (2.26.0): karta pakowania w aplikacji i lista zamówień. null = sesja bez odbioru;
+     * `wiadomosc` = klient dostanie wiadomość o odbiorze (inaczej zwykłą o realizacji).
+     *
+     * @return array{oddzial: string, sposob: string, kiedy: string, miejsce: string, zdjecie: string, wiadomosc: bool}|null
+     */
+    public static function odbior( $o ) {
+        if ( ! is_array( $o ) ) {
+            return null;
+        }
+        $tekst = static function ( $k ) use ( $o ) {
+            return is_string( $o[ $k ] ?? null ) ? $o[ $k ] : '';
+        };
+        return array( 'oddzial' => $tekst( 'oddzial' ), 'sposob' => $tekst( 'sposob' ), 'kiedy' => $tekst( 'kiedy' ), 'miejsce' => $tekst( 'miejsce' ), 'zdjecie' => $tekst( 'zdjecie' ), 'wiadomosc' => '' !== trim( $tekst( 'tresc' ) ) );
     }
 
     /** Klasa wiersza listy (kolor paska jak przy zamówieniach sklepu); '' = zostaje kolor „opłacone”. */
@@ -111,16 +135,17 @@ class FotoZlecenia_Realizacja {
     /**
      * Zmiana statusu z wiadomością do klienta (2.14.0: wspólna dla panelu i aplikacji na telefon). Ten sam status
      * drugi raz albo `$powiadom = false` = bez maila; wiadomość idzie drogą „Wiadomość do klienta” (mail + historia).
+     * `$odbior` = pole `odbior` zamówienia z kontraktu (2.26.0).
      *
      * @return array{typ: string, tekst: string}
      */
-    public static function zmien( $id, $numer, $status, $powiadom, $domyslny, $autor ) {
+    public static function zmien( $id, $numer, $status, $powiadom, $domyslny, $autor, $odbior = null ) {
         $byl = self::statusy( array( $id ) )[ $id ] ?? $domyslny;
         if ( ! self::ustaw( $id, $status, $autor, $domyslny ) ) {
             return array( 'typ' => 'error', 'tekst' => 'Nie udało się zapisać statusu.' );
         }
         $tekst = sprintf( 'Zamówienie #%s: %s.', $numer, self::STATUSY[ $status ] );
-        $tresc = $byl === $status || ! $powiadom ? '' : self::tresc( $status, $numer );
+        $tresc = $byl === $status || ! $powiadom ? '' : self::tresc( $status, $numer, $odbior );
         if ( '' === $tresc ) {
             return array( 'typ' => 'success', 'tekst' => $tekst );
         }

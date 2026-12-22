@@ -53,6 +53,7 @@
     const gora = el('div', 'karta-gora');
     gora.append(el('span', 'nr', `#${z.numer}`), el('span', 'znacznik', z.status));
     li.append(gora, el('div', 'kto', z.klient || 'Pakiet / bez nazwy dziecka'), el('div', 'szary', `${z.sesja}${z.kiedy ? ` · wpłata ${z.kiedy}` : ''} · ${z.sztuk} szt.`));
+    if (z.odbior) li.append(odbiorKarty(z.odbior));
     z.linie.forEach((l) => {
       const linia = el('p', 'linia', `${l.nazwa} × ${l.sztuki}${l.dziecko ? ` · ${l.dziecko}` : ''}`);
       linia.dataset.linia = '';
@@ -75,8 +76,30 @@
     return li;
   }
 
+  /* 2.26.0: oddział i odbiór z ustawień sesji (FotoWybór) — zdjęcie oddziału pomaga trafić z paczką. */
+  function odbiorKarty(o) {
+    const wiersz = el('div', 'odbior');
+    wiersz.dataset.odbior = '';
+    if (o.zdjecie) {
+      const img = document.createElement('img');
+      img.src = o.zdjecie;
+      img.alt = '';
+      img.loading = 'lazy';
+      wiersz.append(img);
+    }
+    const opis = [o.oddzial, o.sposob, o.kiedy, o.miejsce].filter(Boolean).join(' · ');
+    wiersz.append(el('span', 'szary', opis || 'Oddział bez ustawionego odbioru'));
+    return wiersz;
+  }
+
+  function opisRealizacji(z) {
+    if (!z.pisz) return 'Zamówienie zniknie z pakowania. Klient nie ma adresu e-mail, więc wiadomości nie dostanie.';
+    if (z.odbior && z.odbior.wiadomosc) return `Zamówienie zniknie z pakowania, a klient dostanie wiadomość o odbiorze: ${[z.odbior.sposob, z.odbior.kiedy].filter(Boolean).join(', ')}.`;
+    return 'Zamówienie zniknie z pakowania, a klient dostanie wiadomość, że jest zrealizowane — bez dnia i miejsca odbioru, bo sesja nie ma ich ustawionych.';
+  }
+
   async function zrealizuj(z, li, przycisk) {
-    const opis = z.pisz ? 'Zamówienie zniknie z pakowania, a klient dostanie wiadomość, że jest zrealizowane.' : 'Zamówienie zniknie z pakowania. Klient nie ma adresu e-mail, więc wiadomości nie dostanie.';
+    const opis = opisRealizacji(z);
     if (!(await arkusz(`Zamówienie #${z.numer} zrealizowane?`, opis, 'Tak, zrealizowane'))) return;
     przycisk.disabled = true;
     try {

@@ -11,6 +11,7 @@ declare(strict_types=1);
 require_once dirname( __DIR__ ) . '/includes/class-fz-czesci.php';
 require_once dirname( __DIR__ ) . '/includes/class-fz-galerie.php';
 require_once dirname( __DIR__ ) . '/includes/class-fz-aplikacja-zlecenia.php';
+require_once dirname( __DIR__ ) . '/includes/class-fz-realizacja.php'; // 2.26.0: odbiór na karcie pakowania.
 
 $az_zdjecie = static fn ( int $id, string $plik, int $sztuki ): array => array( 'id' => $id, 'plik' => $plik, 'sztuki' => $sztuki, 'miniatura' => '' === $plik ? '' : "https://sklep.example/?fotopanel_file={$id}&v=thumb", 'kwota' => 2500 );
 $az_zam     = array(

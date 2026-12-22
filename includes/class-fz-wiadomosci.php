@@ -21,6 +21,7 @@ class FotoZlecenia_Wiadomosci {
     const CEL     = '/^(woo|galeria):([1-9]\d{0,18})\z/'; // \z, nie $ — „$” przepuszcza końcowy enter.
     const AKAPIT  = 'margin:0 0 12px;font-size:15px;line-height:24px;color:#374151';
     const DROBNY  = 'margin:0;font-size:13px;line-height:20px;color:#4b5563';
+    const ZDJECIE = '{zdjecie_oddzialu}'; // 2.26.0: akapit z samym tym skrótem = zdjęcie oddziału (FotoWybór, API zleceń 12).
 
     /* ---------------------------------------------------------------- czysta logika */
 
@@ -58,23 +59,38 @@ class FotoZlecenia_Wiadomosci {
         return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' );
     }
 
-    /** Treść jako akapity: pusta linia dzieli akapity, pojedynczy enter = nowa linia. */
-    private static function akapity( $tresc, $styl ) {
-        $html = '';
+    /**
+     * Treść jako akapity: pusta linia dzieli akapity, pojedynczy enter = nowa linia. Akapit z samym `{zdjecie_oddzialu}`
+     * (2.26.0) = obrazek spod `$zdjecie` (adres http/https); bez adresu i w środku tekstu skrót znika.
+     */
+    private static function akapity( $tresc, $styl, $zdjecie = '' ) {
+        $zdjecie = preg_match( '#^https?://#i', (string) $zdjecie ) ? (string) $zdjecie : '';
+        $html    = '';
         foreach ( preg_split( '/\R\s*\R/u', trim( (string) $tresc ) ) as $akapit ) {
-            $html .= '<p style="' . $styl . '">' . nl2br( self::e( trim( $akapit ) ), false ) . '</p>';
+            if ( self::ZDJECIE === trim( $akapit ) ) {
+                $html .= '' === $zdjecie ? '' : '<p style="margin:0 0 12px"><img src="' . self::e( $zdjecie ) . '" alt="Zdjęcie oddziału" width="320" style="display:block;width:100%;max-width:320px;height:auto;border-radius:8px" data-fz-mail-zdjecie></p>';
+                continue;
+            }
+            $akapit = trim( str_replace( self::ZDJECIE, '', $akapit ) );
+            $html  .= '' === $akapit ? '' : '<p style="' . $styl . '">' . nl2br( self::e( $akapit ), false ) . '</p>';
         }
         return $html;
+    }
+
+    /** Treść do historii (2.26.0): skrót zdjęcia oddziału jako czytelny znacznik, nie dosłowny skrót. */
+    public static function do_historii( $tresc ) {
+        return str_replace( self::ZDJECIE, '[zdjęcie oddziału]', (string) $tresc );
     }
 
     /**
      * Mail do zamówienia z galerii w wyglądzie maili sklepu (karta jak w mailach Fluent Carta): nazwa sklepu, numer
      * zamówienia i sesja, treść, „odpowiedz na tego maila”. Treść tylko jako tekst — żadnego HTML-a z formularza.
+     * `$zdjecie` = stały adres zdjęcia oddziału do akapitu `{zdjecie_oddzialu}` (2.26.0, wiadomość o odbiorze).
      *
      * @return array{temat: string, html: string}
      */
-    public static function mail_galerii( $sklep, $adres_sklepu, $numer, $sesja, $tresc ) {
-        $zapowiedz = mb_substr( preg_replace( '/\s+/u', ' ', trim( (string) $tresc ) ), 0, 120 );
+    public static function mail_galerii( $sklep, $adres_sklepu, $numer, $sesja, $tresc, $zdjecie = '' ) {
+        $zapowiedz = mb_substr( preg_replace( '/\s+/u', ' ', trim( str_replace( self::ZDJECIE, '', (string) $tresc ) ) ), 0, 120 );
         $host      = (string) preg_replace( '#^https?://|/+$#', '', (string) $adres_sklepu );
         $html  = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>';
         $html .= '<body style="margin:0;padding:32px 12px;background:#f1f3f6;font-family:Helvetica,Arial,sans-serif">';
@@ -82,7 +98,7 @@ class FotoZlecenia_Wiadomosci {
         $html .= '<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;border-collapse:separate"><tr><td style="padding:32px" data-fz-mail-karta>';
         $html .= '<p style="margin:0 0 4px;font-size:22px;line-height:28px;font-weight:700;color:#111827">' . self::e( $sklep ) . '</p>';
         $html .= '<p style="margin:0 0 24px;font-size:13px;line-height:20px;color:#4b5563">Wiadomość do zamówienia #' . self::e( $numer ) . ( '' === (string) $sesja ? '' : ' · ' . self::e( $sesja ) ) . '</p>';
-        $html .= '<div data-fz-mail-tresc>' . self::akapity( $tresc, self::AKAPIT ) . '</div>';
+        $html .= '<div data-fz-mail-tresc>' . self::akapity( $tresc, self::AKAPIT, $zdjecie ) . '</div>';
         $html .= '<hr style="margin:24px 0;border:none;border-top:1px solid #e5e7eb"><p style="' . self::DROBNY . '">Masz pytanie? Odpowiedz na tego maila.</p>';
         $html .= '</td></tr></table>';
         $html .= '' === $host ? '' : '<p style="margin:20px 0 0;text-align:center;font-size:13px;color:#4b5563"><a href="' . self::e( $adres_sklepu ) . '" style="color:#4b5563">' . self::e( $host ) . '</a></p>';
@@ -294,9 +310,9 @@ class FotoZlecenia_Wiadomosci {
         if ( ! isset( $lista[0] ) ) {
             return new WP_Error( 'fotozlecenia_brak', 'Nie ma takiego zamówienia z galerii.' );
         }
-        $mail = self::mail_galerii( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), home_url( '/' ), $lista[0]['numer'], $lista[0]['sesja'], $tresc );
+        $mail = self::mail_galerii( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), home_url( '/' ), $lista[0]['numer'], $lista[0]['sesja'], $tresc, (string) ( $lista[0]['odbior']['zdjecie_mail'] ?? '' ) );
         $ok   = wp_mail( $email, $mail['temat'], $mail['html'], self::naglowki( get_option( FotoZlecenia_Odpowiedzi::OPCJA, array() ) ) );
-        self::zapisz( $id, $lista[0]['numer'], $email, $tresc, $autor, $ok );
+        self::zapisz( $id, $lista[0]['numer'], $email, self::do_historii( $tresc ), $autor, $ok );
         return $ok ? array( 'ok' => true, 'komunikat' => 'Wysłano na ' . $email . '.' ) : array( 'ok' => false, 'komunikat' => 'Mail nie wyszedł (błąd poczty) — wiadomość jest w historii jako niewysłana. Spróbuj za chwilę jeszcze raz.' );
     }
 }

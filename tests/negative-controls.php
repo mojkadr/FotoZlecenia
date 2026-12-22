@@ -54,7 +54,7 @@ $cases = array(
 	array( 'includes/class-fz-wiadomosci.php', "        if ( '' === trim( (string) \$tresc ) ) {\n            return 'Wpisz treść wiadomości.';\n        }\n", '', 'Wiadomości: pusty mail do klienta' ),
 	array( 'includes/class-fz-wiadomosci.php', "        if ( \$dlugosc > self::MAX ) {", "        if ( false ) {", 'Wiadomości: treść ponad limit idzie do bazy i do maila' ),
 	array( 'includes/class-fz-wiadomosci.php', "return '' === (string) \$email ? 'To zamówienie nie ma adresu e-mail klienta — napisz z poczty albo zadzwoń.' : null;", 'return null;', 'Wiadomości: wysyłka bez adresu (mail donikąd, w historii „wysłano”)' ),
-	array( 'includes/class-fz-wiadomosci.php', "nl2br( self::e( trim( \$akapit ) ), false )", "nl2br( trim( \$akapit ), false )", 'Wiadomości: HTML z formularza (link, skrypt) w mailu do klienta' ),
+	array( 'includes/class-fz-wiadomosci.php', "nl2br( self::e( \$akapit ), false )", "nl2br( \$akapit, false )", 'Wiadomości: HTML z formularza (link, skrypt) w mailu do klienta' ),
 	array( 'includes/class-fz-wiadomosci.php', "preg_split( '/\\R\\s*\\R/u', trim( (string) \$tresc ) )", "array( trim( (string) \$tresc ) )", 'Wiadomości: cała treść w jednym akapicie (puste linie znikają)' ),
 	array( 'includes/class-fz-wiadomosci.php', "nl2br( self::e( \$w['tresc'] ), false )", "nl2br( \$w['tresc'], false )", 'Wiadomości: treść w historii panelu jako HTML (XSS w kokpicie)' ),
 	array( 'includes/class-fz-wiadomosci.php', "' · <span class=\"fz-wiad-blad\">nie wysłano — błąd poczty</span>'", "''", 'Wiadomości: niewysłana wiadomość w historii bez śladu, że nie wyszła' ),
@@ -486,6 +486,17 @@ $cases = array(
 	array( 'includes/fotozlecenia-start.php', "            FotoZlecenia_Anulowanie::boot();\n", '', 'Anulowanie 2.25.0: akcja AJAX niewpięta — przycisk kończy się „0” z admin-ajax' ),
 	array( 'admin/class-fz-anulowanie.php', "        add_filter( self::MAIL_KLIENTA, '__return_false' );\n", '', 'Anulowanie 2.25.0: klient dostaje mail WooCommerce o anulowaniu, gdy sklep włączy ten mail' ),
 	array( 'admin/class-fz-zastapione-panel.php', "return implode( ', ', array_merge( array( (string) \$numer ), \$info['numery'] ) );", "return (string) \$numer;", 'Zastąpione 2.25.0: link z komunikatu szuka tylko starego zamówienia (bez nowych obok)' ),
+	array( 'includes/class-fz-realizacja.php', "        if ( '' !== \$odbioru ) {\n            return \$odbioru;\n        }\n", '', 'Odbiór 2.26.0: po „Zrealizowane” klient nie dostaje wiadomości o odbiorze ustawionym przy sesji' ),
+	array( 'includes/class-fz-realizacja.php', "\$odbioru = 'zrealizowane' === \$status && is_array", "\$odbioru = is_array", 'Odbiór 2.26.0: wiadomość o odbiorze wychodzi już przy „W realizacji”' ),
+	array( 'includes/class-fz-realizacja.php', "&& is_string( \$odbior['tresc'] ?? null ) ? trim( \$odbior['tresc'] ) : '';", "? trim( (string) ( \$odbior['tresc'] ?? '' ) ) : '';", 'Odbiór 2.26.0: uszkodzona treść odbioru wysyła klientowi „Array”' ),
+	array( 'includes/class-fz-realizacja.php', "'wiadomosc' => '' !== trim( \$tekst( 'tresc' ) )", "'wiadomosc' => true", 'Odbiór 2.26.0: aplikacja obiecuje wiadomość o odbiorze przy oddziale bez sposobu' ),
+	array( 'includes/class-fz-realizacja.php', "        \$odbioru = 'zrealizowane'", "        \$odbior = null;\n        \$odbioru = 'zrealizowane'", 'Odbiór 2.26.0: treść z FotoWyboru ignorowana — zawsze zwykła wiadomość' ),
+	array( 'includes/class-fz-wiadomosci.php', "            if ( self::ZDJECIE === trim( \$akapit ) ) {", "            if ( false ) {", 'Odbiór 2.26.0: zamiast zdjęcia oddziału klient widzi w mailu dosłowne {zdjecie_oddzialu}' ),
+	array( 'includes/class-fz-wiadomosci.php', "        \$zdjecie = preg_match( '#^https?://#i', (string) \$zdjecie ) ? (string) \$zdjecie : '';\n", '', 'Odbiór 2.26.0: adres zdjęcia spoza http(s) (javascript:) trafia do maila' ),
+	array( 'includes/class-fz-wiadomosci.php', "            \$akapit = trim( str_replace( self::ZDJECIE, '', \$akapit ) );\n", "            \$akapit = trim( \$akapit );\n", 'Odbiór 2.26.0: skrót zdjęcia w środku zdania zostaje w mailu dosłownie' ),
+	array( 'includes/class-fz-wiadomosci.php', "trim( str_replace( self::ZDJECIE, '', (string) \$tresc ) )", "trim( (string) \$tresc )", 'Odbiór 2.26.0: zapowiedź maila w skrzynce pokazuje {zdjecie_oddzialu}' ),
+	array( 'includes/class-fz-wiadomosci.php', "return str_replace( self::ZDJECIE, '[zdjęcie oddziału]', (string) \$tresc );", "return (string) \$tresc;", 'Odbiór 2.26.0: historia zamówienia pokazuje dosłowny skrót zdjęcia' ),
+	array( 'includes/class-fz-aplikacja-zlecenia.php', "            'odbior' => FotoZlecenia_Realizacja::odbior( \$z['odbior'] ?? null ),", "            'odbior' => null,", 'Odbiór 2.26.0: karta pakowania bez oddziału i zdjęcia oddziału' ),
 );
 $tylko   =(string) ( $argv[2] ?? '' ); // „2.20.0” = tylko kontrole z tym napisem w opisie; „--sprawdz” = sama żywotność fragmentów, bez testów.
 $sprawdz = '--sprawdz' === $tylko;

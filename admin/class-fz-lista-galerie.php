@@ -179,6 +179,8 @@ class FotoZlecenia_Lista_Galerie {
             $html .= '<option value="' . esc_attr( $k ) . '"' . selected( $status, $k, false ) . '>' . esc_html( $nazwa ) . '</option>';
         }
         $html .= '</select><br><label style="font-size:12px"><input type="checkbox" name="powiadom" value="1" checked data-fz-realizacja-powiadom> ' . esc_html__( 'powiadom klienta', 'fotozlecenia' ) . '</label> ';
+        $o     = FotoZlecenia_Realizacja::odbior( $z['odbior'] ?? null ); // 2.26.0: co klient dostanie po „Zrealizowane”.
+        $html .= null === $o ? '' : '<br><span class="description" style="font-size:12px" data-fz-odbior>' . esc_html( ( $o['wiadomosc'] ? 'Odbiór: ' : 'Oddział bez odbioru: ' ) . implode( ' · ', array_filter( array( $o['oddzial'], $o['sposob'], $o['kiedy'] ) ) ) ) . '</span><br>';
         return $html . '<button class="button button-small" data-fz-realizacja-zapisz>' . esc_html__( 'Zapisz', 'fotozlecenia' ) . '</button></form>';
     }
 

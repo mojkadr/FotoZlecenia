@@ -90,7 +90,7 @@ class FotoZlecenia_Aplikacja_Zlecenia_Api {
         if ( null === $zam || 'paid' !== $zam['status'] ) {
             return self::blad( 'fz_app_status', 'Status zmienisz tylko w opłaconym zamówieniu z galerii.', 409 );
         }
-        $wynik = FotoZlecenia_Realizacja::zmien( (int) $zam['id'], $zam['numer'], 'zrealizowane', true, FotoZlecenia_Realizacja::domyslny( $zam ), get_current_user_id() );
+        $wynik = FotoZlecenia_Realizacja::zmien( (int) $zam['id'], $zam['numer'], 'zrealizowane', true, FotoZlecenia_Realizacja::domyslny( $zam ), get_current_user_id(), $zam['odbior'] ?? null );
         return self::odp( array( 'ok' => 'success' === $wynik['typ'], 'komunikat' => (string) $wynik['tekst'] ) );
     }
 

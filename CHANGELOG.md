@@ -1,5 +1,22 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.26.0] — 2026-12-21 — wiadomość o odbiorze odbitek po „Spakowane — zrealizowane”
+
+### Added
+- **Po „Spakowane — zrealizowane” klient dostaje wiadomość o odbiorze.** Fotograf ustawia odbiór w FotoWyborze 0.3.4
+  (API zleceń 12, pole `odbior`): sposób, dzień i miejsce dla całej sesji albo osobno dla każdego oddziału, czyli
+  głównego folderu sesji. Gotowa treść przychodzi w `odbior.tresc`. Sesja bez ustawionego odbioru i starszy FotoWybór
+  dostają dotychczasową wiadomość, że zamówienie jest zrealizowane. Działa tak samo w aplikacji na telefon i przy
+  zmianie statusu na liście zamówień.
+- **Zdjęcie oddziału w mailu:** akapit `{zdjecie_oddzialu}` zamienia się w obrazek spod `odbior.zdjecie_mail`. Adres
+  musi zaczynać się od http(s). Bez adresu skrót znika, a w historii zamówienia zostaje „[zdjęcie oddziału]”.
+- **Karta pakowania w aplikacji:** oddział, sposób, dzień i miejsce odbioru oraz miniatura zdjęcia oddziału. Okno
+  „Zamówienie zrealizowane?” mówi, czy klient dostanie wiadomość o odbiorze, czy zwykłą.
+- **Lista zamówień:** pod statusem realizacji widać „Odbiór: oddział · sposób · dzień”.
+Testy w `tests/test-odbior.php`, 11 kontroli „Odbiór 2.26.0” w `tests/negative-controls.php`. E2E na stagingu
+(`tests/e2e/odbior.e2e.js`, dane `tests/staging/odbior-staging.php`): od nowego sposobu i ustawień oddziału w kokpicie,
+przez kartę w aplikacji i „Zrealizowane”, po mail z dniem, miejscem i zdjęciem oddziału (JPEG 320 px przez HTTP).
+
 ## [2.25.2] — 2026-12-21 — wyszukiwarka znajduje zamówienia z galerii po nazwisku i e-mailu rodzica
 
 ### Fixed
