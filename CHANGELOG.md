@@ -1,5 +1,34 @@
 # CHANGELOG — FotoZlecenia (dawniej PhotoJob Organizer)
 
+## [2.27.1] — 2026-12-22 — przycisk wersji elektronicznej w linii z pozycjami
+
+### Fixed
+- „📲 Wyślij wersję elektroniczną” i komunikat pod nim przylegały do lewej krawędzi rozwiniętego wiersza, a pozycje
+  zamówienia nad nimi mają wcięcie 24 px. Teraz mają to samo wcięcie co pozycje, a przerywana linia nad przyciskiem
+  kończy się razem z nimi. Test E2E (`tests/e2e/cyfrowa.e2e.js`) mierzy wcięcie przycisku względem pozycji
+  w przeglądarce. Na 2.27.0 pomiar daje −24 px i pada.
+
+## [2.27.0] — 2026-12-22 — wersja elektroniczna jednym kliknięciem dla klienta, który zamówił wydruk
+
+### Added
+- **„📲 Wyślij wersję elektroniczną” przy opłaconym zamówieniu z galerii z odbitkami.** Zdarza się, że klient
+  zamówił wydruk, ale przez chorobę nie odbierze odbitek przed świętami, a zdjęcia chce mieć na czas. Przycisk stoi
+  w rozwiniętym wierszu, pod pozycjami zamówienia. Po potwierdzeniu (adres klienta, numer zamówienia, liczba zdjęć)
+  FotoDostęp 0.3.9 kopiuje na NAS wszystkie zdjęcia z zamówienia i robi link ważny rok. Klient dostaje ten sam mail
+  co przy kupionej wersji cyfrowej, bez opłaty. Wydanie idzie od razu, w tym samym żądaniu, a cron jest tylko zapasem.
+  Pod przyciskiem fotograf widzi wynik i link, który może wkleić w wiadomości.
+- **Bez podwójnej wysyłki.** Drugie kliknięcie (albo drugie okno) nie wysyła drugiego maila. Pokazuje, że wersja już
+  poszła, i podaje link. Zamówienie z kupionym JPG jednego zdjęcia dostaje pozostałe zdjęcia do tego samego folderu
+  i pod tym samym linkiem. Zwrócone zamówienie (wydanie cofnięte) dostaje odmowę.
+- **Przycisk wyłączony z powodem na ekranie**, gdy wysłać się nie da: bez FotoDostępu 0.3.9 i bez adresu e-mail
+  klienta. Nieopłacone zamówienia i zamówienia z samymi JPG (te wydaje automat po wpłacie) przycisku nie mają.
+  Pracownik recepcji też go nie widzi.
+- Wpłaty nie ogłaszamy drugi raz: zdarzenie „opłacone” słyszą też dokumenty sprzedaży z Kwitka i wystawiłyby drugi
+  paragon. FotoZlecenia wołają osobną funkcję FotoDostępu (`FotoDostep\Wydanie\deliver_on_request`).
+Testy w `tests/test-cyfrowa.php` i `tests/test-cyfrowa-panel.php`, 12 kontroli „Cyfrowa 2.27.0”
+w `tests/negative-controls.php`. Wydanie na NAS-ie, wyścig dwóch kliknięć i dołożenie zdjęć: testy FotoDostępu 0.3.9
+w repo FotoPanelu.
+
 ## [2.26.0] — 2026-12-21 — wiadomość o odbiorze odbitek po „Spakowane — zrealizowane”
 
 ### Added

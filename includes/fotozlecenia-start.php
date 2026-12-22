@@ -134,6 +134,7 @@ class FotoZlecenia_Plugin {
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-archiwum-paczki.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-raport-zrodla.php';
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-wiadomosci.php';
+        require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-cyfrowa.php'; // 2.27.0: wersja elektroniczna do zamówienia z wydrukiem
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-szablony.php'; // 2.22.0: szablony wiadomości do klienta
         require_once FOTOZLECENIA_PLUGIN_DIR . 'includes/class-fz-realizacja.php'; // 2.13.0
         // Odpowiedzi klientów z Gmaila (2.12.0) — WP-Cron działa też poza kokpitem.
@@ -177,6 +178,7 @@ class FotoZlecenia_Plugin {
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-anulowanie.php'; // 2.25.0: „Anuluj zaznaczone”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-duble-panel.php'; // 2.17.0
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-wiadomosci-panel.php';
+            require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-cyfrowa-panel.php'; // 2.27.0: …przycisk „📲 Wyślij wersję elektroniczną”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-szablony-panel.php'; // 2.22.0: zakładka „Szablony wiadomości”
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-odpowiedzi-panel.php';
             require_once FOTOZLECENIA_PLUGIN_DIR . 'admin/class-fz-kwitek-panel.php'; // 2.18.0: …ustawienia połączenia
@@ -282,6 +284,7 @@ class FotoZlecenia_Plugin {
             FotoZlecenia_Anulowanie::boot();
             FotoZlecenia_Duble_Panel::boot();
             FotoZlecenia_Wiadomosci_Panel::boot();
+            FotoZlecenia_Cyfrowa_Panel::boot();
             FotoZlecenia_Dokumenty_Panel::boot();
             FotoZlecenia_Kwitek_Strona::boot();
             FotoZlecenia_Aplikacja_Admin::boot();

@@ -517,6 +517,7 @@ class FotoZlecenia_Orders_Dashboard {
         <?php
         if ( ! $is_worker ) {
             FotoZlecenia_Wiadomosci_Panel::skrypt(); // 2.7.0: wiadomości do klienta w rozwiniętym wierszu.
+            FotoZlecenia_Cyfrowa_Panel::skrypt(); // 2.27.0: „📲 Wyślij wersję elektroniczną” przy zamówieniu z galerii.
             FotoZlecenia_Dokumenty_Panel::skrypt(); // 2.18.0: dokumenty sprzedaży z Kwitka.
             FotoZlecenia_Zamowienie_Reczne_Widok::skrypt(); // 2.15.0: okno zamówienia spoza sklepu.
             FotoZlecenia_Druk_Sprawdzenie_Panel::skrypt(); // 2.16.0: sprawdzenie przed budowaniem paczki druku.

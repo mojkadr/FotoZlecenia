@@ -23,6 +23,11 @@ wpłaty. „Potwierdź wpłatę” na jednej części opłaca wszystkie. Folder 
 część dociąga resztę), a pliki części mają w nazwie `900-1`, `900-2`. Dokument sprzedaży jest jeden na wpłatę, przy
 pierwszej części. Logika: `includes/class-fz-czesci.php`.
 
+**Wersja elektroniczna do zamówienia z wydrukiem (2.27.0, FotoDostęp 0.3.9):** w rozwiniętym wierszu opłaconego
+zamówienia z galerii z odbitkami stoi „📲 Wyślij wersję elektroniczną”. Klient, który nie odbierze odbitek na czas,
+dostaje mailem link do tych zdjęć (rok ważności, bez opłaty). Drugie kliknięcie nie wysyła drugiego maila, tylko pokazuje
+link. Logika: `includes/class-fz-cyfrowa.php`, przycisk i AJAX: `admin/class-fz-cyfrowa-panel.php`.
+
 **Poprawki okna wiadomości i szablonów (2.22.1):** rozwinięty wiersz zajmuje tylko widoczną szerokość listy (lista
 bywa szersza niż ekran) i zostaje na ekranie po przewinięciu listy w bok, więc otwarcie okna wiadomości nie przesuwa widoku. Lista „Szablon:” stoi w linii adresu;
 bez szablonów jest tam odnośnik do ustawień. W zakładce „Szablony wiadomości” przycisk „+ Dodaj kolejny szablon”.
@@ -277,6 +282,13 @@ Staging `foto.margol.xce.pl` (pliki z `tests/staging/` do katalogu domowego, `wp
     # 2.25.1 — bez starego formularza raportu: kwitek-menu.e2e.js sprawdza, że zakładka „Raport księgowy” ma tylko kartę
     #   zestawienia z wyciągu (bez pól dat, bez akcji fotozlecenia_export_accounting, bez admin-scripts.js).
     bash tests/e2e/kwitek-menu.sh releases/fotozlecenia-2.25.0.zip    # kontrola negatywna: paczka ze starym formularzem MUSI paść
+    # 2.27.0 — wersja elektroniczna do zamówienia z wydrukiem (z FotoDostępem 0.3.9). Zamówienie: odbitki dwóch zdjęć + JPG trzeciego.
+    bash ~/cyfrowa-e2e.sh przygotuj    # tests/staging/cyfrowa-e2e.sh: konto, zamówienie opłacone bez ogłaszania wpłaty, maile do pliku
+    bash tests/staging/e2e-zlecenia.sh cyfrowa <ciasteczka> <zrzuty> <cyfrowa-dane.json> [edge|firefox]   # z Git Basha
+    bash ~/cyfrowa-e2e.sh stan         # wydanie done, 3 zdjęcia, 1 mail z linkiem, 3 z 3 plików na NAS-ie
+    bash ~/cyfrowa-e2e.sh sprzataj     # link i pliki wydania, dane testu, blokada maili, konto
+    #   Drugi przebieg (Firefox) zastaje wydanie i sprawdza od razu „już poszła” — maili dalej 1.
+    #   Wdrożenie: tools/sesje-wdrozenie-fz2270.sh <domena> kopia | wgraj | stan | sprzataj
 
 Wdrożenie 2.15.0 z FotoDostępem 0.3.6 na `sesje.mojkadr.eu` (próba: `foto.margol.xce.pl`), etapami:
 

@@ -107,7 +107,8 @@ class FotoZlecenia_Lista_Galerie {
         $panel      = $dokumenty ? FotoZlecenia_Dokumenty_Panel::panel( 'galeria', $z['id'], 'paid' === $z['status'] ) : '';
         $panel      = $odsylacz ? '<p class="fz-wiad-do" data-fz-dok-czesc-opis>' . esc_html__( 'Dokument sprzedaży jest jeden na całą wpłatę — wystawisz go i znajdziesz przy części 1 tego zamówienia.', 'fotozlecenia' ) . '</p>' : $panel;
         $wiadomosci = $is_worker ? '' : FotoZlecenia_Wiadomosci_Panel::panel( 'galeria', (int) $z['id'] ); // 2.7.0
-        echo '<tr id="pjo-items-' . esc_attr( $id ) . '" class="pjo-line-items-row" style="display:none;"><td colspan="' . ( $is_worker ? 6 : 11 ) . '">' . FotoZlecenia_Wiadomosci_Panel::obok( '<div class="pjo-line-items-content" data-loaded="1">' . self::linie_html( $z ) . '</div>' . $panel, $wiadomosci ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- linie_html(), panel() i obok() składają z esc_*. 2.22.0: wiadomości po prawej.
+        $cyfrowa    = $is_worker ? '' : FotoZlecenia_Cyfrowa_Panel::panel( $z ); // 2.27.0: wersja elektroniczna do wydruku
+        echo '<tr id="pjo-items-' . esc_attr( $id ) . '" class="pjo-line-items-row" style="display:none;"><td colspan="' . ( $is_worker ? 6 : 11 ) . '">' . FotoZlecenia_Wiadomosci_Panel::obok( '<div class="pjo-line-items-content" data-loaded="1">' . self::linie_html( $z ) . '</div>' . $cyfrowa . $panel, $wiadomosci ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- linie_html(), panel() i obok() składają z esc_*. 2.22.0: wiadomości po prawej.
     }
 
     /** Oznaczenie „z galerii: sesja” przy kliencie (także na wierszu sklepu z kasy WooCommerce). */
